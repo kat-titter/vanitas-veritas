@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, follow">
 <title>vanitas_veritas, black paper</title>
-<meta name="description" content="A white paper, in black: the thesis behind vanitas_veritas, a work in a sink by Kat Titterton, made for tiat's Epistemologies of Slop, San Francisco, 2026. The water is a GPU dreaming; no water, no dream.">
+<meta name="description" content="The black paper for vanitas_veritas, a work in a sink by Kat Titterton, made for tiat's Epistemologies of Slop, San Francisco, summer 2026: why it is this way, and how its water works underneath.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { --bg:#0B0A09; --ink:#F0ECE4; --text:#ECE7DD; --mute:#B4AEA4; --quiet:#8A8378; --gold:#E2A461; --deep:#D2914F;
-    --rule:rgba(236,231,221,.16); --panel:#12110F;
+    --rule:rgba(236,231,221,.16); --panel:#12110F; --tint:rgba(226,164,97,.2);
     --head:'Bricolage Grotesque',sans-serif; --body:'Space Grotesk',sans-serif;
     --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace; }
   * { box-sizing:border-box; }
@@ -22,12 +22,16 @@
   :focus-visible { outline:1px solid var(--gold); outline-offset:3px; border-radius:4px; }
   .wrap { max-width:980px; margin:0 auto; padding:8vh clamp(21px,5vw,55px) 13vh; overflow-wrap:break-word; }
   .k { font:520 10px/1.4 var(--body); letter-spacing:.18em; text-transform:uppercase; color:var(--quiet); }
-  .code { font:400 13px/1.5 var(--mono); color:var(--gold); }
-  .code i { font-style:normal; color:var(--quiet); }
-  sup { font-size:.68em; line-height:0; }
-  sup a { color:var(--quiet); text-decoration:none; padding:0 1px; }
+  code { font:400 .9em/1.5 var(--mono); color:var(--text); }
+  sup { font-size:10px; line-height:0; }
+  sup.ref a { color:var(--quiet); text-decoration:none; padding:0 1px; }
+  sup.ref a:hover, sup.ref a:focus-visible { color:var(--gold); }
+  mark { background:var(--tint); color:var(--ink); border-radius:5px; padding:1px 5px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  a.src { font:400 11px/1.4 var(--mono); color:var(--quiet); text-decoration:none; white-space:nowrap; }
+  a.src:hover, a.src:focus-visible { color:var(--gold); }
+  .note { font-size:12.5px; line-height:1.5; color:var(--quiet); }
 
-    h1 { margin:8px 0 8px; font:520 clamp(40px,7vw,68px)/1 var(--head); letter-spacing:-.03em; color:var(--ink); }
+  h1 { margin:8px 0 8px; font:520 clamp(40px,7vw,68px)/1 var(--head); letter-spacing:-.03em; color:var(--ink); }
   h1 i { font-style:normal; color:var(--gold); }
   .lead { margin:34px 0 0; font:520 clamp(21px,2.8vw,30px)/1.25 var(--head); letter-spacing:-.015em; color:var(--ink); max-width:780px; }
   .lead span { color:var(--quiet); }
@@ -37,78 +41,162 @@
   .num b { display:block; font:520 28px/1.1 var(--head); letter-spacing:-.02em; color:var(--ink); }
   .num span { display:block; margin-top:5px; font-size:12.5px; line-height:1.45; }
 
-  nav.toc { margin:34px 0 0; display:grid; grid-template-columns:repeat(4,1fr); gap:3px 21px; border-left:1px solid var(--rule); padding-left:16px; }
+  .mast { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,8fr); gap:34px; margin-top:34px; align-items:start; }
+  nav.toc { display:grid; gap:3px; border-left:1px solid var(--rule); padding-left:16px; }
   nav.toc a { font-size:13px; text-decoration:none; color:var(--mute); }
-  nav.toc a i { font:400 11px var(--mono); font-style:normal; color:var(--quiet); margin-right:8px; }
+  nav.toc a i { display:inline-block; width:26px; font:400 11px var(--mono); font-style:normal; color:var(--quiet); }
+  .mast table { margin-top:0; }
 
   section { margin-top:clamp(55px,10vh,89px); scroll-margin-top:21px; }
   h2 { margin:0; font:520 clamp(22px,2.8vw,30px)/1.2 var(--head); letter-spacing:-.015em; color:var(--ink); }
   h2 i { font:400 12px var(--mono); font-style:normal; color:var(--quiet); margin-right:13px; vertical-align:middle; }
-  .sub { margin:8px 0 0; max-width:780px; }
-  p { margin:13px 0 0; max-width:780px; }
+  h3 { margin:0; font:520 19px/1.3 var(--head); letter-spacing:-.01em; color:var(--ink); }
+  .sub2 { margin-top:55px; scroll-margin-top:21px; }
+  .sub { margin:8px 0 0; }
+  p { margin:13px 0 0; }
   b { color:var(--text); font-weight:520; }
 
-  .four { display:grid; grid-template-columns:1fr 1fr; gap:13px; margin-top:21px; }
-  .card { background:var(--panel); border-radius:13px; padding:18px 20px 20px; }
-  .card h3 { margin:8px 0 5px; font:520 19px/1.25 var(--head); color:var(--ink); }
-  .card p { margin:0; font-size:14px; line-height:1.6; }
+  .said { margin-top:21px; border-left:1px solid var(--gold); padding:3px 0 3px 21px; }
+  .said p { margin:0 0 8px; font:520 19px/1.35 var(--head); color:var(--ink); }
+  .mine { border-left:1px solid var(--rule); padding-left:16px; }
 
-  .hero { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,8fr); gap:34px; align-items:center; margin-top:21px; }
   figure { margin:0; }
-  img { display:block; width:100%; height:auto; border-radius:8px; background:#000; }
-  figcaption { margin-top:8px; font-size:12px; line-height:1.45; color:var(--quiet); }
+  figcaption { margin-top:13px; font-size:12.5px; line-height:1.5; color:var(--quiet); }
   figcaption b { display:block; color:var(--text); font-weight:520; }
-  figcaption i { color:var(--mute); }
-
-  .plates { display:grid; grid-template-columns:repeat(6,1fr); gap:13px; margin-top:21px; align-items:end; }
-  .strip { display:grid; grid-template-columns:repeat(5,1fr); gap:13px; margin-top:21px; }
-  .strip figcaption b { font:400 11px var(--mono); color:var(--gold); }
-  .walk { margin-top:13px; }
-  .pair { display:grid; grid-template-columns:1fr 1fr; gap:13px; margin-top:21px; }
-  .pair img { background:transparent; }
+  .fig2 { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr); gap:34px; margin-top:21px; align-items:start; }
+  .fig2 > div > :first-child { margin-top:0; }
+  svg { display:block; width:100%; height:auto; overflow:visible; }
+  svg text { font-family:var(--body); font-size:12.5px; fill:var(--mute); }
+  svg .ax { fill:var(--quiet); }
+  svg .tk text { font-family:var(--mono); font-size:12px; fill:var(--quiet); }
+  svg .tk line, svg .axl { stroke:rgba(236,231,221,.38); stroke-width:1; }
+  svg .pt circle, svg .pt rect, svg .ev circle { fill:var(--text); }
+  svg .v { font-family:var(--mono); font-size:13px; fill:var(--ink); }
+  svg .d { fill:var(--mute); }
+  svg .me circle { fill:var(--gold); }
+  svg .me .v { fill:var(--gold); }
+  svg .band { fill:var(--gold); }
+  svg .bl { fill:var(--gold); font-size:12px; }
+  svg .lh { font-size:12px; fill:var(--text); font-weight:500; }
+  svg .bg { fill:var(--gold); }
+  svg .bo { fill:none; stroke:var(--text); stroke-width:1.4; }
+  svg .bd { fill:#3A3733; }
+  svg .bw { fill:none; stroke:rgba(236,231,221,.38); stroke-width:1; stroke-dasharray:3 4; }
+  svg .bu { fill:#8A8378; }
+  svg .bt { stroke:var(--text); stroke-width:1; }
+  svg .in { font-size:12px; fill:var(--text); }
+  svg .in.w { fill:var(--mute); }
+  svg .ln { fill:none; stroke:var(--text); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  svg .gd { stroke:var(--gold); stroke-width:1; stroke-dasharray:2 4; }
+  .key { display:flex; flex-wrap:wrap; gap:5px 21px; margin-top:13px; font-size:12.5px; color:var(--mute); }
+  .key span { display:inline-flex; align-items:center; gap:8px; }
+  .sw { display:inline-block; width:16px; height:10px; border-radius:3px; }
+  .sw.g { background:var(--gold); } .sw.o { border:1.4px solid var(--text); } .sw.d { background:#3A3733; }
+  .sw.u { background:#8A8378; height:3px; border-radius:0; } .sw.t { background:var(--text); height:1px; border-radius:0; }
 
   table { width:100%; border-collapse:collapse; margin-top:21px; font-size:13.5px; line-height:1.5; }
   th { text-align:left; font:520 10px/1.4 var(--body); letter-spacing:.18em; text-transform:uppercase; color:var(--quiet); padding:0 13px 8px 0; }
   td { vertical-align:top; padding:9px 13px 9px 0; border-top:1px solid var(--rule); }
-  td:first-child { color:var(--text); white-space:nowrap; }
-  td.c { font:400 12px/1.5 var(--mono); color:var(--gold); }
+  td:first-child { color:var(--text); }
+  td:last-child { padding-right:0; }
+  .par td:first-child, .kept td:first-child, .docs td:first-child { white-space:nowrap; }
+  .par td:last-child, .kept td:last-child { text-align:right; }
+  @media (min-width:761px), print { .prec td:first-child { width:30%; } }
+
+  .steps { margin-top:21px; display:grid; gap:0; border-left:1px solid var(--rule); }
+  .steps div { display:grid; grid-template-columns:150px minmax(0,1fr); gap:13px; padding:6px 0 6px 16px; position:relative; font-size:14px; }
+  .steps div::before { content:""; position:absolute; left:-4px; top:14px; width:7px; height:7px; border-radius:50%; background:var(--quiet); }
+  .steps b { font:400 12.5px/1.7 var(--mono); color:var(--text); }
+  .steps .now::before { background:var(--gold); }
+  .steps .now b { color:var(--gold); }
+
+  .dec { margin-top:21px; }
+  .dh, .dec summary { display:grid; grid-template-columns:26px minmax(0,5fr) minmax(0,5fr) minmax(0,5fr) repeat(4,30px); gap:0 13px; align-items:start; }
+  .dh { font:520 10px/1.4 var(--body); letter-spacing:.18em; text-transform:uppercase; color:var(--quiet); align-items:end; padding:0 16px 8px; }
+  .dh .c { writing-mode:vertical-rl; transform:rotate(180deg); letter-spacing:.08em; justify-self:center; white-space:nowrap; }
+  .dec details { margin:0; background:none; border-radius:0; padding:0 16px; border-top:1px solid var(--rule); }
+  .dec details[open] { background:var(--panel); border-radius:13px; border-top-color:transparent; }
+  .dec details[open] + details { border-top-color:transparent; }
+  .dec summary { cursor:pointer; padding:11px 0; list-style:none; font-size:13.5px; line-height:1.5; color:var(--text); }
+  .dec summary::-webkit-details-marker { display:none; }
+  .dec summary > i { font:400 12px/1.7 var(--mono); font-style:normal; color:var(--gold); }
+  .dec summary .over { color:var(--quiet); }
+  .dec .in { padding:0 0 16px 39px; max-width:820px; }
+  .dec dl { margin:0; display:grid; grid-template-columns:44px minmax(0,1fr); gap:6px 13px; font-size:13.5px; }
+  .dec dt { font:520 10px/2.1 var(--body); letter-spacing:.18em; text-transform:uppercase; color:var(--quiet); }
+  .dec dd { margin:0; }
+  .m { display:inline-block; width:12px; height:12px; border-radius:50%; justify-self:center; margin-top:4px; }
+  .m.p { background:var(--gold); }
+  .m.n { border:1.6px solid var(--gold); }
+  .m.q { border:1.6px dashed var(--mute); }
+  .key .m { margin:0; }
+
+  ol.seq { margin:0; padding:0; list-style:none; counter-reset:s; font-size:13.5px; line-height:1.5; }
+  ol.seq li { counter-increment:s; position:relative; padding:7px 0 7px 34px; border-top:1px solid var(--rule); }
+  ol.seq li:first-child { border-top:0; padding-top:0; }
+  ol.seq li::before { content:counter(s); position:absolute; left:0; font:400 12px/1.7 var(--mono); color:var(--gold); }
+  ol.seq.wide { margin-top:21px; }
+  ol.seq.wide li:first-child { padding-top:7px; }
+  pre.msg { margin:21px 0 0; background:var(--panel); border-radius:13px; padding:16px 18px; font:400 12.5px/1.6 var(--mono); color:var(--text); overflow-x:auto; }
+  pre.msg i { font-style:normal; color:var(--quiet); }
+
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:34px; margin-top:21px; }
+  .qs { margin:13px 0 0; padding-left:21px; font-size:14px; }
+  .qs li { margin-bottom:8px; }
+  .qs li::marker { color:var(--gold); font-family:var(--mono); font-size:12px; }
 
   details { margin-top:13px; background:var(--panel); border-radius:13px; padding:0 20px; }
   summary { cursor:pointer; padding:13px 0; font:520 14px var(--body); color:var(--text); list-style:none; }
   summary::-webkit-details-marker { display:none; }
-  summary::before { content:"+"; display:inline-block; width:18px; font:400 14px var(--mono); color:var(--gold); }
-  details[open] > summary::before { content:"\2212"; }
+  #hosts summary::before { content:"+"; display:inline-block; width:18px; font:400 14px var(--mono); color:var(--gold); }
+  #hosts details[open] > summary::before { content:"\2212"; }
   details > .in { padding:0 0 20px; }
   details p:first-child, details table:first-child { margin-top:0; }
   .paste { margin:0 0 13px; max-width:780px; font-size:14px; color:var(--mute); }
   .paste .k { display:block; margin-bottom:3px; }
+  #hosts td:first-child { white-space:nowrap; }
 
-  ol.refs { margin:21px 0 0; padding-left:21px; font-size:12.5px; line-height:1.55; columns:2; column-gap:34px; }
+  ol.refs { margin:21px 0 0; padding-left:26px; font-size:12.5px; line-height:1.55; columns:2; column-gap:34px; }
   ol.refs li { break-inside:avoid; margin-bottom:6px; }
   ol.refs li:target { color:var(--text); }
-  .note { font-size:12px; color:var(--quiet); }
 
-  @media (max-width:760px) {
-    .nums, .four, .hero, .pair { grid-template-columns:1fr; }
-    nav.toc { grid-template-columns:1fr 1fr; }
-    .plates { grid-template-columns:repeat(3,1fr); }
-    .strip { grid-template-columns:repeat(2,1fr); }
+  @media screen and (max-width:760px) {
+    .nums, .mast, .fig2, .two { grid-template-columns:minmax(0,1fr); }
+    nav.toc { grid-template-columns:1fr 1fr; gap:3px 21px; }
     ol.refs { columns:1; }
     table, tbody, tr, td { display:block; } thead { display:none; }
     tr { border-top:1px solid var(--rule); padding:8px 0; }
-    td { border:0; padding:1px 0; white-space:normal !important; }
+    td { border:0; padding:1px 0; white-space:normal !important; text-align:left !important; }
     td[data-l]::before { content:attr(data-l) "  "; font:520 10px var(--body); letter-spacing:.18em; text-transform:uppercase; color:var(--quiet); }
+    .steps div { grid-template-columns:1fr; gap:0; }
+    .dh { display:none; }
+    .dec summary { grid-template-columns:26px minmax(0,1fr); }
+    .dec summary > span { grid-column:2; }
+    .dec summary .m { justify-self:start; width:auto; height:auto; border:0; background:none; border-radius:0; margin:0; font-size:12.5px; color:var(--mute); }
+    .dec summary .m:not(.p):not(.n):not(.q) { display:none; }
+    .dec summary .m::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; }
+    .dec summary .m.p::before { background:var(--gold); }
+    .dec summary .m.n::before { border:1.6px solid var(--gold); }
+    .dec summary .m.q::before { border:1.6px dashed var(--mute); }
+    .dec summary .m::after { content:attr(data-c); }
+    .dec .in { padding-left:0; }
   }
   @media print {
-    @page { margin:14mm; @bottom-right { content:counter(page) " / " counter(pages); color:#8A8378; font:9px sans-serif; } }
+    @page { margin:14mm; background:#0B0A09; @bottom-left { content:"vanitas_veritas, black paper"; color:#8A8378; font:9px sans-serif; } @bottom-right { content:counter(page) " / " counter(pages); color:#8A8378; font:9px sans-serif; } }
     html, body { background:var(--bg) !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    .wrap { padding:0; } nav.toc { display:none; }
+    body { font-size:13.5px; }
+    .wrap { padding:0; max-width:none; }
     details::details-content { content-visibility:visible; display:block; }
-    summary::before { content:""; width:0; }
-    h2, h3, summary { break-after:avoid; }
-    figure, .card, .num, tr, .paste { break-inside:avoid; }
-    table { min-width:0; width:100%; } thead { display:table-header-group; }
-    section { margin-top:34px; }
+    #hosts summary::before { content:""; width:0; }
+    .dec details, .dec details[open] { background:none; border-radius:0; border-top:1px solid var(--rule); }
+    h2, h3, summary, .sub { break-after:avoid; } h2, h3 { break-inside:avoid; }
+    #spring, #sync { break-before:page; }
+    figure, .num, tr, .paste, .said, .dec details, ol.seq li, pre.msg, .steps div, .qs li { break-inside:avoid; }
+    table { min-width:0; width:100%; break-inside:auto; } thead { display:table-header-group; }
+    section { margin-top:34px; } .sub2 { margin-top:28px; }
+    .fig2 { grid-template-columns:340px minmax(0,1fr); gap:24px; }
+    #hosts { break-before:page; } #sources { break-before:page; }
+    a.src { color:#8A8378; }
   }
 </style>
 <script>addEventListener('beforeprint', function () { document.querySelectorAll('details').forEach(function (d) { d.open = true; }); });</script>
@@ -117,186 +205,483 @@
 <div class="wrap">
 
 <header class="head" id="top">
-  <div>
-    <span class="k">macrofluidic &nbsp; black paper</span>
-    <h1>vanitas<i>_</i>veritas</h1>
-    <span class="k">made for tiat&rsquo;s Epistemologies of Slop, San Francisco, summer 2026</span><br><span class="k">revised 28 november 2026</span>
-  </div>
+  <span class="k">macrofluidic &nbsp; black paper</span>
+  <h1>vanitas<i>_</i>veritas</h1>
+  <span class="k">made for tiat&rsquo;s Epistemologies of Slop, San Francisco, summer 2026</span><br><span class="k">revised 28 november 2026</span>
 </header>
 
-<p class="lead">A sink you cannot wash your hands in. Its water is a machine dreaming. <span>No water, no dream.</span></p>
+<p class="lead">Why the sink is this way, and how its water works underneath. <span>Every number comes from the code or a cited source.</span></p>
 
 <div class="nums">
-  <div class="num"><b>700,000 L</b><span>fresh water to train one large language model, by one estimate<sup><a href="#r1">1</a></sup></span></div>
-  <div class="num"><b>1.3 M prompts</b><span>in the spring, never the same words twice: about 5 years of dreaming</span></div>
-  <div class="num"><b>$17,666</b><span>list price of vanitas, the sink: designed, not yet built</span></div>
+  <div class="num"><b>1,303,344</b><span>prompts, each dreamed once before any repeats <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L76-L99">sink.py:76&ndash;99</a></span></div>
+  <div class="num"><b>2 min</b><span>from one dream to the next: 48 frames, poured one every 2.5 s <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L48-L50">sink.py:48&ndash;50</a></span></div>
+  <div class="num"><b>60 frames</b><span>on disk at most. No face, no hand and no name is written <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L161-L182">sink.py:161&ndash;182</a></span></div>
 </div>
 
-<nav class="toc" aria-label="contents">
-  <a href="#thesis"><i>01</i>thesis</a>
-  <a href="#lineage"><i>02</i>lineage</a>
-  <a href="#water"><i>03</i>how the water is made</a>
-  <a href="#veritas"><i>04</i>veritas, on the web</a>
-  <a href="#vanitas"><i>05</i>vanitas, the sink</a>
-  <a href="#keeps"><i>06</i>what it keeps</a>
-  <a href="#next"><i>07</i>where it stands</a>
-  <a href="#who"><i>08</i>who</a>
-  <a href="#hosts"><i>09</i>for hosts and juries</a>
-  <a href="#sources"><i>&middot;</i>sources</a>
-</nav>
+<div class="mast">
+  <nav class="toc" aria-label="contents">
+    <a href="#vision"><i>01</i>vision</a>
+    <a href="#context"><i>02</i>context, researched</a>
+    <a href="#choices"><i>03</i>key choices</a>
+    <a href="#core"><i>04</i>how it works underneath</a>
+    <a href="#open"><i>05</i>open questions</a>
+    <a href="#timeline"><i>06</i>timeline</a>
+    <a href="#hosts"><i>A</i>for hosts</a>
+    <a href="#sources"><i>B</i>sources</a>
+  </nav>
+  <table class="docs" id="docs">
+    <thead><tr><th>document</th><th>its job</th><th>only it carries</th></tr></thead>
+    <tbody>
+      <tr><td data-l="document"><a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc</a></td><td data-l="job">what it is</td><td data-l="carries">wall text, the sink in pictures, six paintings, the water made step by step, price</td></tr>
+      <tr><td data-l="document"><a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html">build guide</a></td><td data-l="job">how to build it</td><td data-l="carries">parts, wiring, steps, hours, upkeep</td></tr>
+      <tr><td data-l="document"><mark>black paper</mark></td><td data-l="job">why, and how underneath</td><td data-l="carries">sources, the choices and their costs, timings, the sync protocol, what is kept, open questions</td></tr>
+    </tbody>
+  </table>
+</div>
 
-<section id="thesis">
-  <h2><i>01</i>Slop is everything but the kitchen sink, so the work brings the sink</h2>
-  <div class="hero">
-    <figure>
-      <img src="https://kat-titter.github.io/vanitas-veritas/documents/assets/self_h.webp" alt="The self-portrait that hangs above the sink: a bowed figure bringing up something gold" width="407" height="492">
-    </figure>
-    <div>
-      <p style="margin-top:0">Bowed over a sink, a figure brings up something gold: treasure, or vomit. Memento mori for the age of slop.</p>
-      <p>tiat asked for <i>Epistemologies of Slop</i>. Under its gallery on Powell Street, the basement already keeps &ldquo;a slop station (an empty room with one metal sink)&rdquo;<sup><a href="#r2">2</a></sup>, found only after the sink was drawn.</p>
+<section id="vision">
+  <h2><i>01</i>Slop and a picture differ by a choice, and the piece gives that choice a handle</h2>
+  <p>Machines now dream pictures without end, and the dreaming drinks real water somewhere out of sight. Nobody at the screen can see that tap, let alone close it. So vanitas puts the whole system in one room: one small computer, real water, and a handle that stops both.</p>
+  <div class="said">
+    <p>&ldquo;vanitas and veritas: one swap of letters apart. all the difference is a choice.&rdquo;</p>
+    <p>&ldquo;never automated: taste stays human&rdquo;</p>
+    <p>&ldquo;Here the water is one small computer, and a handle turns it off.&rdquo;</p>
+    <span class="note">Kat Titterton, in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc</a><sup class="ref"><a href="#r1">1</a></sup></span>
+  </div>
+  <p>Each line is a design rule the rest of this paper holds the piece to: <mark>the metaphor is the mechanism</mark>, <mark>one small computer</mark>, <mark>taste stays hers</mark>, <mark>nothing is kept</mark>. <a href="#choices">Section 03</a> scores every key choice against the four.</p>
+</section>
+
+<section id="context">
+  <h2><i>02</i>The piece answers thirsty machines, a new word, an old genre and art that runs live</h2>
+
+  <div class="sub2" id="water-cost">
+    <h3>AI drinks real water, and two careful counts of one prompt differ 170-fold</h3>
+    <div class="fig2">
+      <figure>
+        <svg viewBox="0 0 380 430" role="img" aria-label="Water volumes on a log scale, from 0.26 millilitres for one prompt to billions of cubic metres projected for 2027; the sink's tray holds about 5 litres.">
+          <text class="ax" transform="translate(13 220) rotate(-90)" text-anchor="middle">water volume, log scale</text>
+          <line class="axl" x1="70" y1="40" x2="70" y2="400"/>
+          <g class="tk">
+            <line x1="64" x2="70" y1="378.8" y2="378.8"/><text x="60" y="382.8" text-anchor="end">1 mL</text>
+            <line x1="64" x2="70" y1="315.3" y2="315.3"/><text x="60" y="319.3" text-anchor="end">1 L</text>
+            <line x1="64" x2="70" y1="251.7" y2="251.7"/><text x="60" y="255.7" text-anchor="end">1 m³</text>
+            <line x1="64" x2="70" y1="188.2" y2="188.2"/><text x="60" y="184" text-anchor="end">10³ m³</text>
+            <line x1="64" x2="70" y1="124.7" y2="124.7"/><text x="60" y="128.7" text-anchor="end">10⁶ m³</text>
+            <line x1="64" x2="70" y1="61.1" y2="61.1"/><text x="60" y="65.1" text-anchor="end">10⁹ m³</text>
+          </g>
+          <g class="pt">
+            <rect x="66" y="43.8" width="8" height="5" rx="2"/><text class="v" x="86" y="44">4.2 to 6.6 billion m³</text><text class="d" x="86" y="60">global AI withdrawal projected, 2027</text>
+            <circle cx="70" cy="191.5" r="4"/><text class="v" x="86" y="204">700,000 L</text><text class="d" x="86" y="220">training GPT-3, evaporated on site</text>
+            <circle cx="70" cy="343.8" r="4"/><text class="v" x="86" y="340">45 mL</text><text class="d" x="86" y="356">a 400-token reply, whole life cycle</text>
+            <circle cx="70" cy="391.2" r="4"/><text class="v" x="86" y="388">0.26 mL</text><text class="d" x="86" y="404">a median text prompt, serving only</text>
+          </g>
+          <g class="me">
+            <circle cx="70" cy="300.5" r="5"/><text class="v" x="86" y="290">about 5 L</text><text class="d" x="86" y="306">vanitas: a sealed tray, pumped round</text>
+          </g>
+        </svg>
+        <figcaption><b>Figure 1. Published water figures for AI, and the sink&rsquo;s own.</b> Projection and GPT-3 training from Li and colleagues<sup class="ref"><a href="#r2">2</a></sup>; the life-cycle reply from Mistral<sup class="ref"><a href="#r3">3</a></sup>; the median prompt from Google<sup class="ref"><a href="#r4">4</a></sup>. The tray&rsquo;s volume is the design&rsquo;s, in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html">the build guide</a>. Withdrawn, evaporated and held are different quantities, set on one axis only for scale.</figcaption>
+      </figure>
+      <div>
+        <p>Training GPT-3 in Microsoft&rsquo;s US data centres &ldquo;can directly evaporate 700,000 liters of clean freshwater&rdquo;, and global AI demand may withdraw 4.2 to 6.6 billion m³ in 2027<sup class="ref"><a href="#r2">2</a></sup>.</p>
+        <p>Per prompt, the answer depends on who counts and what. Google reports 0.26 mL for a median Gemini text prompt, counting serving alone<sup class="ref"><a href="#r4">4</a></sup>. Mistral reports 45 mL for a 400-token reply, counting the model&rsquo;s whole life cycle<sup class="ref"><a href="#r3">3</a></sup>. Same act, a 173-fold spread.</p>
+        <p>vanitas makes no claim about which is right. It shows a system small enough to audit by eye: about 5 L, in a tray, going round.</p>
+        <p class="note">Not measured: the sink&rsquo;s electricity, and so the water behind its power. See <a href="#open">open questions</a>.</p>
+      </div>
     </div>
   </div>
-  <div class="four">
-    <div class="card" id="thesis-water"><span class="code">water = gpu.dream() <i># no gpu, no water</i></span>
-      <h3>No water, no dream</h3>
-      <p>Machines that dream at scale drink water to stay cool<sup><a href="#r1">1</a></sup>. Here the metaphor is plumbing: while the GPU dreams, the tap runs. Hold the faucet handle and the basin drains dry.</p></div>
-    <div class="card" id="thesis-sink"><span class="code">&ldquo;let that sink in&rdquo;</span>
-      <h3>Tech has carried a sink before</h3>
-      <p>On 26 October 2022, Elon Musk walked into Twitter&rsquo;s headquarters holding one<sup><a href="#r3">3</a></sup>. A sink is where tech makes a joke of itself.</p></div>
-    <div class="card" id="thesis-hands"><span class="code">while held: grip *= .55 <i># it slips</i></span>
-      <h3>You cannot wash your hands of it</h3>
-      <p>Reach in, and the water under your hand goes where your hand goes. Then it slips through your fingers and down the drain.</p></div>
-    <div class="card" id="thesis-sync"><span class="code">sink == sync <i># one water</i></span>
-      <h3>Two basins hang from one spring</h3>
-      <p>Huygens saw two clocks on one beam fall into step<sup><a href="#r10">10</a></sup>. A hand in vanitas moves the water in veritas, and a hand in veritas moves it in vanitas.</p></div>
-  </div>
-</section>
 
-<section id="lineage">
-  <h2><i>02</i>Vanitas is 400 years old, and slop is its tulip mania again</h2>
-  <p class="sub">Dutch still lifes pile up symbols of how briefly anything lasts: the skull, the cut flower, the soap bubble. Same grammar, new objects.</p>
-  <div class="plates">
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/lin1_degheyn.webp" alt="A skull in a stone niche under a large soap bubble"><figcaption><b>Jacques de Gheyn II</b><i>Vanitas Still Life</i>, 1603<sup><a href="#r4">4</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/lin2_claesz.webp" alt="A plaster Spinario, a skull, armour, books and a violin on a table"><figcaption><b>Pieter Claesz</b><i>with the Spinario</i>, 1628<sup><a href="#r5">5</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/lin3_potter.webp" alt="A skull, a globe, a songbook and a sealed document on a table"><figcaption><b>Pieter Symonsz Potter</b><i>Vanitas Still Life</i>, 1646<sup><a href="#r6">6</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/lin4_schoor.webp" alt="Skulls and bones heaped on a table by a candle and books"><figcaption><b>Aelbert Jansz van der Schoor</b><i>Vanitas Still Life</i>, c.&nbsp;1660&ndash;65<sup><a href="#r7">7</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/lin5_collier.webp" alt="A globe, a violin, an open book, a print and jewels on a draped table"><figcaption><b>Edwaert Collier</b><i>Vanitas Still Life</i>, 1662<sup><a href="#r8">8</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/lin6_oosterwijck.webp" alt="Flowers and a sunflower over a skull, oranges and a jewel box on a ledge"><figcaption><b>Maria van Oosterwijck</b><i>Vanitas Still Life</i>, c.&nbsp;1675<sup><a href="#r9">9</a></sup></figcaption></figure>
+  <div class="sub2" id="slop">
+    <h3>Slop went from soft mud to word of the year, and tiat made a show of it</h3>
+    <div class="steps">
+      <div><b>1700s</b><span>&ldquo;soft mud&rdquo;<sup class="ref"><a href="#r5">5</a></sup></span></div>
+      <div><b>1800s</b><span>&ldquo;food waste&rdquo;, as in pig slop<sup class="ref"><a href="#r5">5</a></sup></span></div>
+      <div><b>May 2024</b><span>proposed as the name for unwanted AI content, as spam named unwanted email<sup class="ref"><a href="#r6">6</a></sup></span></div>
+      <div><b>2025</b><span>Merriam-Webster&rsquo;s word of the year: &ldquo;digital content of low quality that is produced usually in quantity by means of artificial intelligence&rdquo;<sup class="ref"><a href="#r5">5</a></sup></span></div>
+      <div class="now"><b>26 Jun to 25 Jul 2026</b><span>tiat, 151 Powell Street, San Francisco: <i>the Epistemologies of Slop</i>, &ldquo;how meaning, trust, and culture are produced under conditions of algorithmic and AI excess&rdquo;<sup class="ref"><a href="#r7">7</a><span class="cm">, </span><a href="#r8">8</a></sup></span></div>
+    </div>
+    <p>Slop is a wet word. That is why the piece could answer the call with plumbing. Why a sink in particular, including the &ldquo;slop station&rdquo; in tiat&rsquo;s basement<sup class="ref"><a href="#r9">9</a></sup> and the sink carried into Twitter<sup class="ref"><a href="#r10">10</a></sup>, is told once in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc&rsquo;s fine print</a>.</p>
   </div>
-  <p>Slop is our tulip mania: infinite cheap abundance, generated faster than anyone can value it. Vanitas told the 17th century its wealth was hollow while cashing the cheque; this piece says it to the feed.</p>
-  <p class="code" style="margin-top:13px">homo = bulla <i># man is a bubble</i></p>
-</section>
 
-<section id="water">
-  <h2><i>03</i>Each dream is pulled toward a picture chosen by hand, then walked into the next</h2>
-  <div class="strip">
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/mood1.webp" alt="One of the eight moodboard pictures"><figcaption><b>taste</b>one of eight pictures on Kat&rsquo;s vanitas moodboard</figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/ex_init.webp" alt="The last dream and the moodboard picture blended halfway"><figcaption><b>start</b>the last dream, blended halfway with it</figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/ex_dream.webp" alt="The new dream"><figcaption><b>dream</b>a new prompt, about 4 s on an Apple M5<sup><a href="#r12">12</a>,<a href="#r13">13</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/layer_water.webp" alt="The dream with the water moving through it"><figcaption><b>+ water</b>a stable-fluids solver, a vortex at the drain<sup><a href="#r14">14</a></sup></figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/layer_glass.webp" alt="The dream under ribbed glass"><figcaption><b>+ glass</b>ribbed, flat under a hand</figcaption></figure>
+  <div class="sub2" id="vanitas-economics">
+    <h3>Vanitas sold luxury and its sermon in one frame, and the tulip crash was mostly sermon</h3>
+    <p>Still life rose with &ldquo;the increasing urbanization of Dutch and Flemish society&rdquo; and its &ldquo;emphasis on the home and personal possessions, commerce, trade&rdquo;<sup class="ref"><a href="#r11">11</a></sup>. De Gheyn&rsquo;s panel of 1603, a skull under a large bubble, is &ldquo;generally considered to be the earliest known independent still-life painting of a vanitas subject&rdquo;<sup class="ref"><a href="#r12">12</a></sup>. The six plates are in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc&rsquo;s lineage</a>.</p>
+    <p>The doc calls slop &ldquo;our tulip mania&rdquo;. The archive complicates the mania. Anne Goldgar, who read the contracts, &ldquo;couldn&rsquo;t find anybody that went bankrupt&rdquo;; the ruin was the work of moralists writing afterwards<sup class="ref"><a href="#r13">13</a><span class="cm">, </span><a href="#r14">14</a></sup>.</p>
+    <p class="mine">So the comparison holds best one level up: tulip mania is itself a vanitas, a warning told about a market by people still inside it. That is what this piece is. <span class="note">A reading from this research pass, for Kat to keep or cut.</span></p>
   </div>
-  <figure class="walk"><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/ex_walk.webp" alt="Twelve frames walking from the last dream into the new one"><figcaption><b>walk</b>Between two dreams the spring dreams three more places and glides through all of them, so forms melt into one another instead of fading.</figcaption></figure>
-  <p class="code" style="margin-top:21px">water = dream("vanitas [peony, skull, soap bubble], blooming")</p>
-  <details id="water-detail"><summary>under the glass</summary><div class="in">
-    <p>The spring is a short Python script around Stable Diffusion 1.5 with LCM-LoRA<sup><a href="#r12">12</a>,<a href="#r13">13</a></sup>. Each prompt follows the grammar of the Midjourney recipe Kat&rsquo;s stills came from, <span class="code">vanitas [flower, skull, soap bubble]</span>: three of the old symbols and a way of going. Frames are graded silver and amber like the sources.</p>
-    <p>While the GPU dreams on, the chip&rsquo;s Neural Engine enlarges each frame 4&times; with Real-ESRGAN to 2560 &times; 1920, with a half-size copy for phones. A picture Kat makes by hand in Midjourney and saves to the spring&rsquo;s folder becomes its next dream.</p>
-    <p>veritas is one HTML page: no framework, no build step, no accounts. Its solver runs on the visitor&rsquo;s own graphics card. It asks the spring for the newest frame every second or so, and closes the tap when nothing new has come for 20 s.</p>
-  </div></details>
-</section>
 
-<section id="veritas">
-  <h2><i>04</i>veritas is the same basin on the web, and it explains nothing about itself</h2>
-  <div class="hero" style="grid-template-columns:minmax(0,8fr) minmax(0,5fr)">
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/veritas_basin.webp" alt="veritas running in a browser: its title, the basin with the water pouring from the tap to the drain, and the line of code naming the dream"><figcaption>veritas, recorded as it runs. Open it: <a href="sync.html">veritas</a>. It is dry whenever the spring is off.</figcaption></figure>
-    <table style="margin-top:0">
+  <div class="sub2" id="precedents">
+    <h3>Sinks without plumbing, water in a box and simulations that never repeat came first</h3>
+    <table class="prec">
+      <thead><tr><th>work</th><th>what it did</th><th>vanitas_veritas differs</th></tr></thead>
       <tbody>
-      <tr><td>press</td><td class="c">grip = 0.55</td></tr>
-      <tr><td>space bar</td><td>the plug: the dream pools</td></tr>
-      <tr><td>spring off</td><td class="c">water = None</td></tr>
-      <tr><td>face, at vanitas</td><td class="c">--oref you</td></tr>
+        <tr><td data-l="work">Robert Gober, sinks, from 1984<sup class="ref"><a href="#r15">15</a></sup></td><td data-l="did">Plaster sinks that &ldquo;lack faucets and plumbing&rdquo;; their &ldquo;uselessness spoke to the impossibility of cleansing oneself&rdquo;</td><td data-l="differs">a sink with a tap that runs, and water that is a picture</td></tr>
+        <tr><td data-l="work">Hans Haacke, <i>Condensation Cube</i>, 1963&ndash;65<sup class="ref"><a href="#r16">16</a></sup></td><td data-l="did">Acrylic and distilled water: a sealed system that answers the room</td><td data-l="differs">the sealed water carries an image, and a visitor can stop it</td></tr>
+        <tr><td data-l="work">Ken Goldberg and Joseph Santarromana, <i>The Telegarden</i>, 1995&ndash;2004<sup class="ref"><a href="#r17">17</a></sup></td><td data-l="did">Web users &ldquo;plant, water, and monitor&rdquo; one real garden through a robot arm</td><td data-l="differs">hands reach both ways, room to web and web to room</td></tr>
+        <tr><td data-l="work">Ian Cheng, <i>Emissaries</i>, 2015&ndash;17<sup class="ref"><a href="#r18">18</a></sup></td><td data-l="did">&ldquo;live simulation works&rdquo;, &ldquo;a video game that plays itself&rdquo;</td><td data-l="differs">a visitor&rsquo;s hand is in the simulation</td></tr>
+        <tr><td data-l="work">Whitney artport, <i>Sunrise/Sunset</i>, 2009&ndash;2024<sup class="ref"><a href="#r19">19</a></sup></td><td data-l="did">Net art on the museum&rsquo;s own page, run by the clock</td><td data-l="differs">run by a spring that can be shut</td></tr>
       </tbody>
     </table>
+    <p class="note">Found in research for this paper. Kat has not named these as influences; each is here because the piece will be read against it.</p>
   </div>
-  <p>A hand in the water travels to every other basin as an anonymous event over public Nostr relays, and is replayed there a moment late: a push, a grip, a thin ring of light. Gold, if the hand is at vanitas.</p>
-</section>
 
-<section id="vanitas">
-  <h2><i>05</i>vanitas is a stainless sink with real water over a screen</h2>
-  <div class="pair">
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/sink_front_cut.png" alt="The stainless sink from the front, on four legs"><figcaption>front: 39&frac12; &times; 30 &times; 25 in. A 24 &times; 20 in print rises above it on one post</figcaption></figure>
-    <figure><img loading="lazy" src="https://kat-titter.github.io/vanitas-veritas/documents/assets/sink_top_cut.png" alt="The stainless sink from above, looking into the bowl and its drain"><figcaption>from above: in the bowl, a 27 in screen lies under a sealed tray of about 5 L of water</figcaption></figure>
+  <div class="sub2" id="sync-theory">
+    <h3>Two basins share one spring, which is a common drive and not Huygens&rsquo;s coupling</h3>
+    <p>Huygens&rsquo;s two clocks fell into step because they hung from one beam<sup class="ref"><a href="#r20">20</a></sup>: each moved the other. Kuramoto&rsquo;s model generalises that to whole populations of coupled oscillators<sup class="ref"><a href="#r21">21</a></sup>.</p>
+    <p>The piece runs neither model, and should not be described as if it did. Its basins agree for two plainer reasons. Both read the same feed, so the water in each is one picture arriving twice <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L395-L410">sync.html:395&ndash;410</a>. And each replays the other&rsquo;s hand 180 ms late <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L448">sync.html:448</a>. Nothing in the code locks a phase. <code>sink == sync</code> names a shared source, which is the more honest claim: one water, not two waters that learned to agree.</p>
   </div>
-  <table>
-    <thead><tr><th>part</th><th>what it does</th></tr></thead>
-    <tbody>
-    <tr><td>faucet handle</td><td data-l="does">Hold it and generation stops, no data flows, and every basin drains. Let go, and it floods back.</td></tr>
-    <tr><td>print</td><td data-l="does">A self-portrait, dye-sublimation on glossy aluminium, lit so your own face lands on the bowed figure.</td></tr>
-    <tr><td>camera</td><td data-l="does">Behind the print. The water dreams the face of whoever stands at the sink, while they stay.</td></tr>
-    <tr><td>QR code</td><td data-l="does">On the rim. It opens veritas on a phone: a finger there stirs this sink&rsquo;s water.</td></tr>
-    <tr><td>MacBook Pro</td><td data-l="does">Under the bowl, lid closed. It runs the spring, so vanitas is the spring.</td></tr>
-    </tbody>
-  </table>
-  <p>Parts, wiring, steps and budget: the <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html">build guide</a>. In full: the <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">doc</a><sup><a href="#r11">11</a></sup>.</p>
-  <p class="code" style="margin-top:13px">sink.install(room) <i># one outlet</i></p>
 </section>
 
-<section id="keeps">
-  <h2><i>06</i>It keeps almost nothing</h2>
-  <table>
-    <thead><tr><th>what</th><th>where it goes</th><th>kept</th></tr></thead>
-    <tbody>
-    <tr><td>a hand in the water</td><td data-l="goes">to every other basin, over public relays, while it moves</td><td data-l="kept">no</td></tr>
-    <tr><td>a face at vanitas</td><td data-l="goes">to the spring, a frame every 2 s while they stay, in memory</td><td data-l="kept">never written down</td></tr>
-    <tr><td>the dreams</td><td data-l="goes">from the spring to every basin, where anyone watching can keep what they see</td><td data-l="kept">the last 60 frames</td></tr>
-    <tr><td>you</td><td data-l="goes">nowhere</td><td data-l="kept">no picture, no name, no record</td></tr>
-    </tbody>
-  </table>
-  <details id="keeps-detail"><summary>the camera asks no one first</summary><div class="in">
-    <p>A sign at eye level by the door and beside the sink says so, read before the lens can see you, and a light shows while it looks. The frame goes to the spring with a key only vanitas holds, is used once in memory, and is never compared with anyone.</p>
-    <p>Proposed with it: a few seconds in which a dream made from your face stays in the sink, where you can wash it away before it goes to every basin, and a contact to take it down after.</p>
-    <p>The page&rsquo;s host, the relays and the spring&rsquo;s address are run by others, or by Kat. Like any server a browser reaches, they see a connection&rsquo;s network address; the events themselves carry none.</p>
-  </div></details>
-  <p class="code" style="margin-top:13px">keep(nothing) <i># the drain takes it</i></p>
+<section id="choices">
+  <h2><i>03</i>Each key choice, with what it beat and what it cost</h2>
+  <p class="sub">Rows open. A filled mark means the choice serves that rule of <a href="#vision">section 01</a>; a ring means it costs it. <mark>Chosen</mark> options are marked; the rejected stay on the page.</p>
+
+  <div class="dec" id="decisions">
+    <div class="dh" aria-hidden="true"><span></span><span>question</span><span>chosen</span><span>over</span><span class="c">metaphor is mechanism</span><span class="c">one small computer</span><span class="c">taste stays hers</span><span class="c">nothing is kept</span></div>
+
+    <details id="c-sink"><summary><i>1</i><span>What object carries slop?</span><span><mark>a sink</mark></span><span class="over">a screen, a fountain, a trough</span><span class="m p" data-c="metaphor is mechanism"></span><span class="m" data-c=""></span><span class="m" data-c=""></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>Slop is everything but the kitchen sink; a sink is also where hands are washed of a thing. Recorded in the doc&rsquo;s fine print<sup class="ref"><a href="#r1">1</a></sup>, with the slop station<sup class="ref"><a href="#r9">9</a></sup> and the sink at Twitter<sup class="ref"><a href="#r10">10</a></sup>.</dd><dt>cost</dt><dd>Read against Gober, whose sinks already said &ldquo;cannot be cleansed&rdquo;<sup class="ref"><a href="#r15">15</a></sup>. The rejected objects are this paper&rsquo;s guesses: no alternative is on record.</dd></dl></div></details>
+
+    <details id="c-water"><summary><i>2</i><span>What is the surface?</span><span><mark>real water over a screen</mark></span><span class="over">a projection; a bare screen</span><span class="m p" data-c="metaphor is mechanism"></span><span class="m n" data-c="one small computer"></span><span class="m" data-c=""></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>Kat, 26 October 2026: real water, never a projector, which reads as cheap and over-played. Built into the design that day (commit 2e7fe71). The picture then moves with every real ripple.</dd><dt>cost</dt><dd>A sealed tray, a 5 V pump, a GFCI strip and a weekly top-up, all in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html">the build guide</a>. Water above a screen is the one part that can fail wet.</dd></dl></div></details>
+
+    <details id="c-live"><summary><i>3</i><span>Where do the pictures come from?</span><span><mark>live diffusion</mark></span><span class="over">the rendered loop of June</span><span class="m p" data-c="metaphor is mechanism"></span><span class="m n" data-c="one small computer"></span><span class="m" data-c=""></span><span class="m p" data-c="nothing is kept"></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>A handle can only stop something that is running. With a file, &ldquo;no water, no dream&rdquo; would be a pause button. The loop became the spring on 25 October (commit 1d81d07). <span class="note">The reason is this paper&rsquo;s reading of that change; see <a href="#q-live">question 1</a>.</span></dd><dt>cost</dt><dd>A GPU works for the whole show, and the web basin is dry whenever the spring is off <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L50">sync.html:50</a>.</dd></dl></div></details>
+
+    <details id="c-model"><summary><i>4</i><span>Which model dreams?</span><span><mark>Stable Diffusion 1.5 + LCM-LoRA</mark></span><span class="over">larger models; a cloud API</span><span class="m" data-c=""></span><span class="m p" data-c="one small computer"></span><span class="m" data-c=""></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>It fits: 2.3 GB of GPU memory on a 16 GB laptop, a dream in about 4 s<sup class="ref"><a href="#r22">22</a><span class="cm">, </span><a href="#r23">23</a></sup> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L331-L334">sink.py:331&ndash;334</a>. No account, no cloud, so the handle really is the only tap.</dd><dt>cost</dt><dd>Frames are born at 640 &times; 480 and need a 4&times; upscale<sup class="ref"><a href="#r24">24</a></sup>. Only 3 or 4 denoising steps run, so subjects half-surface; the code calls that wanted: &ldquo;barely clear (uncanny)&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L44">sink.py:44</a>. Whether larger models were tried is not recorded: <a href="#q-model">question 2</a>.</dd></dl></div></details>
+
+    <details id="c-taste"><summary><i>5</i><span>What keeps it hers?</span><span><mark>every dream pulled toward 8 moodboard pictures</mark></span><span class="over">the model&rsquo;s own average; prompts alone</span><span class="m" data-c=""></span><span class="m" data-c=""></span><span class="m p" data-c="taste stays hers"></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>Each dream starts from a blend of the last dream and one of her pictures, 35 to 60% of the way toward hers <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L454-L456">sink.py:454&ndash;456</a>. A guard measures light and warmth against her pictures&rsquo; range and pulls harder after three dreams outside it <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L418-L425">sink.py:418&ndash;425</a>.</dd><dt>cost</dt><dd>A narrower world: nothing the eight would not allow. A picture she saves by hand joins the taste and widens it <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L123-L157">sink.py:123&ndash;157</a>.</dd></dl></div></details>
+
+    <details id="c-fluid"><summary><i>6</i><span>Who computes the water?</span><span><mark>each visitor&rsquo;s own GPU</mark></span><span class="over">video streamed from the spring</span><span class="m" data-c=""></span><span class="m p" data-c="one small computer"></span><span class="m" data-c=""></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>The spring&rsquo;s tunnel has no edge cache, &ldquo;so every viewer drinks from this Mac&rsquo;s upload&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L243-L245">sink.py:243&ndash;245</a>. One JPEG every 2.5 s is all it sends; the motion is solved where it is seen<sup class="ref"><a href="#r25">25</a></sup>. <span class="note">The link between the two is this paper&rsquo;s reading.</span></dd><dt>cost</dt><dd>A browser without WebGL2 float buffers gets a dry basin <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L79">sync.html:79</a>. No two screens show the same ripples.</dd></dl></div></details>
+
+    <details id="c-nostr"><summary><i>7</i><span>How do hands cross between basins?</span><span><mark>public Nostr relays</mark></span><span class="over">a server of her own</span><span class="m" data-c=""></span><span class="m p" data-c="one small computer"></span><span class="m" data-c=""></span><span class="m p" data-c="nothing is kept"></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>&ldquo;No accounts, nothing stored; relays pass it on and keep nothing&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L420-L423">sync.html:420&ndash;423</a>. Kind 20777 sits in the protocol&rsquo;s ephemeral range, events &ldquo;not expected to be stored by relays&rdquo;<sup class="ref"><a href="#r26">26</a></sup>.</dd><dt>cost</dt><dd>Three relays run by strangers see a network address per connection, and may vanish. &ldquo;Not expected to be stored&rdquo; is a convention, not a guarantee.</dd></dl></div></details>
+
+    <details id="c-camera"><summary><i>8</i><span>How does a face enter?</span><span><mark>the camera looks at whoever stands there; nothing is written</mark></span><span class="over">no camera (25 Oct); hold an eye for 2 s to consent (25 Oct, late)</span><span class="m p" data-c="metaphor is mechanism"></span><span class="m" data-c=""></span><span class="m" data-c=""></span><span class="m p" data-c="nothing is kept"></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>&ldquo;The sink sees whoever stands there: no opt-in, faces in within seconds&rdquo; (commit cff37a5, 26 October). The earlier hold-to-consent design followed what regulators ask of cameras in rooms<sup class="ref"><a href="#r27">27</a></sup>; why it was dropped is not recorded: <a href="#q-camera">question 3</a>.</dd><dt>cost</dt><dd>The strongest claim the piece makes about itself, &ldquo;nothing is kept&rdquo;, now rests on a sign and on the code. The code is checkable: <a href="#face">how a face is handled</a>. A data-protection assessment is still owed before a room opens.</dd></dl></div></details>
+
+    <details id="c-handle"><summary><i>9</i><span>What does the handle do?</span><span><mark>stops generation and drains every basin</mark></span><span class="over">an ordinary tap; a hidden switch</span><span class="m p" data-c="metaphor is mechanism"></span><span class="m" data-c=""></span><span class="m" data-c=""></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>The off switch nobody has for the data centre, put where a hand already goes. Held, it reaches the spring and every web basin <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L532-L540">sync.html:532&ndash;540</a>.</dd><dt>cost</dt><dd>It stops generation, not the GPU: the model stays loaded (commit &ldquo;the handle stops generation, not the GPU&rdquo;). Power ends only at the strip. One visitor can dry the room for everyone, which is the point.</dd></dl></div></details>
+
+    <details id="c-gold"><summary><i>10</i><span>Where does colour go?</span><span><mark>gold alone, for what is chosen</mark></span><span class="over">full colour; none</span><span class="m" data-c=""></span><span class="m" data-c=""></span><span class="m p" data-c="taste stays hers"></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>Kat: &ldquo;gold should mean the current choice or highlight, everywhere&rdquo; (commit dbd3ee1). The grade does the same to every frame: a cool monochrome, with gold only where the source was warm <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/harmonize.py#L18-L29">harmonize.py:18&ndash;29</a>.</dd><dt>cost</dt><dd>Warm subjects drift: daisies still dream yellow (HANDOFF, open list). &ldquo;gold ball&rdquo; had to become a negative prompt <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L69-L74">sink.py:69&ndash;74</a>.</dd></dl></div></details>
+
+    <details id="c-steel"><summary><i>11</i><span>What is the sink made of?</span><span><mark>stainless steel</mark></span><span class="over">the basalt basin of early October</span><span class="m q" data-c="reason not recorded"></span><span class="m" data-c=""></span><span class="m" data-c=""></span><span class="m" data-c=""></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>Not recorded. Stainless was the June design; a stone basin was proposed in between; on 26 October the stone page was archived and every doc returned to steel (commits 5954abc, 5afd7d1). <a href="#q-steel">Question 4</a>.</dd><dt>cost</dt><dd>Unknown until the reason is.</dd></dl></div></details>
+  </div>
+  <div class="key"><span><i class="m p"></i>serves the rule</span><span><i class="m n"></i>costs it</span><span><i class="m q"></i>reason not recorded</span></div>
 </section>
 
-<section id="next">
-  <h2><i>07</i>Made for tiat; veritas is built, vanitas waits for a room</h2>
-  <table>
-    <thead><tr><th>when</th><th>what</th></tr></thead>
-    <tbody>
-    <tr><td>summer 2026</td><td data-l="what">Designed for tiat&rsquo;s <i>Epistemologies of Slop</i> open call, San Francisco<sup><a href="#r11">11</a></sup>. First came the loop: eight pictures melted into one another, 8.5 minutes with no first frame and no last.</td></tr>
-    <tr><td>autumn 2026</td><td data-l="what">The loop opened into the spring, which no longer comes back. veritas built, the fourth web basin after i, ii and iii.</td></tr>
-    <tr><td>now</td><td data-l="what">veritas is public. It runs when the spring runs on Kat&rsquo;s Mac, and is dry otherwise.</td></tr>
-    <tr><td>2027</td><td data-l="what">vanitas: designed, not yet built. No room is confirmed.</td></tr>
-    <tr><td>after</td><td data-l="what">Proposed: a second sink in another city, the same water. Editions: vanitas unique, veritas free.</td></tr>
-    </tbody>
-  </table>
-  <details id="next-calls"><summary>open calls that fit it</summary><div class="in">
-    <table>
+<section id="core">
+  <h2><i>04</i>Underneath, one laptop dreams a frame every 2.5 s and every browser solves its own water</h2>
+  <p class="sub">The steps in pictures are in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html#basin">the doc, &ldquo;how the water is made&rdquo;</a>. Here: the budget, the reasons, and what the pictures leave out.</p>
+
+  <div class="sub2" id="spring">
+    <h3>A dream is three or four denoising steps from the last one, and the two minutes between dreams are mostly decodes</h3>
+    <div class="fig2">
+      <figure>
+        <svg viewBox="0 0 380 470" role="img" aria-label="Three lanes over 120 seconds: the GPU dreams, makes three waypoints and decodes 48 frames in about 100 seconds; the Neural Engine upscales each frame; the feed pours one frame every 2.5 seconds.">
+<text class="ax" transform="translate(13 252) rotate(-90)" text-anchor="middle">seconds into one dream</text>
+<line class="axl" x1="56" y1="60" x2="56" y2="444.0"/><g class="tk">
+<line x1="50" x2="56" y1="60.0" y2="60.0"/><text x="46" y="64.0" text-anchor="end">0</text>
+<line x1="50" x2="56" y1="156.0" y2="156.0"/><text x="46" y="160.0" text-anchor="end">30</text>
+<line x1="50" x2="56" y1="252.0" y2="252.0"/><text x="46" y="256.0" text-anchor="end">60</text>
+<line x1="50" x2="56" y1="348.0" y2="348.0"/><text x="46" y="352.0" text-anchor="end">90</text>
+<line x1="50" x2="56" y1="444.0" y2="444.0"/><text x="46" y="448.0" text-anchor="end">120</text>
+</g>
+<text class="lh" x="115" y="46" text-anchor="middle">GPU</text>
+<text class="lh" x="215" y="46" text-anchor="middle">Neural Engine</text>
+<text class="lh" x="315" y="46" text-anchor="middle">feed</text>
+<rect class="bg" x="70" y="60.6" width="90" height="11.6" rx="3"/>
+<rect class="bo" x="70" y="73.4" width="90" height="11.6" rx="3"/>
+<rect class="bd" x="70" y="86.2" width="90" height="66.0" rx="3"/>
+<text class="in" x="115" y="123.2" text-anchor="middle">12 decodes</text>
+<rect class="bo" x="70" y="153.4" width="90" height="11.6" rx="3"/>
+<rect class="bd" x="70" y="166.2" width="90" height="66.0" rx="3"/>
+<text class="in" x="115" y="203.2" text-anchor="middle">12 decodes</text>
+<rect class="bo" x="70" y="233.4" width="90" height="11.6" rx="3"/>
+<rect class="bd" x="70" y="246.2" width="90" height="66.0" rx="3"/>
+<text class="in" x="115" y="283.2" text-anchor="middle">12 decodes</text>
+<rect class="bd" x="70" y="313.4" width="90" height="66.0" rx="3"/>
+<text class="in" x="115" y="350.4" text-anchor="middle">12 decodes</text>
+<rect class="bw" x="70" y="380.6" width="90" height="62.8" rx="3"/><text class="in w" x="115" y="416.0" text-anchor="middle">waits: queue full</text>
+<rect class="bu" x="180" y="63.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="68.0" y2="68.0"/>
+<rect class="bu" x="180" y="71.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="76.0" y2="76.0"/>
+<rect class="bu" x="180" y="79.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="84.0" y2="84.0"/>
+<rect class="bu" x="180" y="87.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="92.0" y2="92.0"/>
+<rect class="bu" x="180" y="95.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="100.0" y2="100.0"/>
+<rect class="bu" x="180" y="103.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="108.0" y2="108.0"/>
+<rect class="bu" x="180" y="111.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="116.0" y2="116.0"/>
+<rect class="bu" x="180" y="119.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="124.0" y2="124.0"/>
+<rect class="bu" x="180" y="127.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="132.0" y2="132.0"/>
+<rect class="bu" x="180" y="135.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="140.0" y2="140.0"/>
+<rect class="bu" x="180" y="143.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="148.0" y2="148.0"/>
+<rect class="bu" x="180" y="151.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="156.0" y2="156.0"/>
+<rect class="bu" x="180" y="159.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="164.0" y2="164.0"/>
+<rect class="bu" x="180" y="167.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="172.0" y2="172.0"/>
+<rect class="bu" x="180" y="175.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="180.0" y2="180.0"/>
+<rect class="bu" x="180" y="183.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="188.0" y2="188.0"/>
+<rect class="bu" x="180" y="191.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="196.0" y2="196.0"/>
+<rect class="bu" x="180" y="199.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="204.0" y2="204.0"/>
+<rect class="bu" x="180" y="207.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="212.0" y2="212.0"/>
+<rect class="bu" x="180" y="215.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="220.0" y2="220.0"/>
+<rect class="bu" x="180" y="223.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="228.0" y2="228.0"/>
+<rect class="bu" x="180" y="231.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="236.0" y2="236.0"/>
+<rect class="bu" x="180" y="239.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="244.0" y2="244.0"/>
+<rect class="bu" x="180" y="247.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="252.0" y2="252.0"/>
+<rect class="bu" x="180" y="255.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="260.0" y2="260.0"/>
+<rect class="bu" x="180" y="263.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="268.0" y2="268.0"/>
+<rect class="bu" x="180" y="271.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="276.0" y2="276.0"/>
+<rect class="bu" x="180" y="279.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="284.0" y2="284.0"/>
+<rect class="bu" x="180" y="287.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="292.0" y2="292.0"/>
+<rect class="bu" x="180" y="295.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="300.0" y2="300.0"/>
+<rect class="bu" x="180" y="303.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="308.0" y2="308.0"/>
+<rect class="bu" x="180" y="311.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="316.0" y2="316.0"/>
+<rect class="bu" x="180" y="319.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="324.0" y2="324.0"/>
+<rect class="bu" x="180" y="327.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="332.0" y2="332.0"/>
+<rect class="bu" x="180" y="335.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="340.0" y2="340.0"/>
+<rect class="bu" x="180" y="343.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="348.0" y2="348.0"/>
+<rect class="bu" x="180" y="351.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="356.0" y2="356.0"/>
+<rect class="bu" x="180" y="359.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="364.0" y2="364.0"/>
+<rect class="bu" x="180" y="367.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="372.0" y2="372.0"/>
+<rect class="bu" x="180" y="375.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="380.0" y2="380.0"/>
+<rect class="bu" x="180" y="383.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="388.0" y2="388.0"/>
+<rect class="bu" x="180" y="391.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="396.0" y2="396.0"/>
+<rect class="bu" x="180" y="399.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="404.0" y2="404.0"/>
+<rect class="bu" x="180" y="407.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="412.0" y2="412.0"/>
+<rect class="bu" x="180" y="415.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="420.0" y2="420.0"/>
+<rect class="bu" x="180" y="423.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="428.0" y2="428.0"/>
+<rect class="bu" x="180" y="431.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="436.0" y2="436.0"/>
+<rect class="bu" x="180" y="439.6" width="70" height="2.4"/>
+<line class="bt" x1="270" x2="360" y1="444.0" y2="444.0"/>
+</svg>
+        <div class="key"><span><i class="sw g"></i>a dream</span><span><i class="sw o"></i>a waypoint</span><span><i class="sw d"></i>12 decodes</span><span><i class="sw u"></i>an upscale</span><span><i class="sw t"></i>a pour</span></div>
+        <figcaption><b>Figure 2. One dream&rsquo;s two minutes, by processor.</b> Order from <code>flow()</code> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L532-L575">sink.py:532&ndash;575</a>; lengths from the timings of 25 October 2026 on an Apple M5 with 16 GB (HANDOFF log): a dream and a waypoint about 4 s each, a decode 1.5 to 2 s, an upscale 0.76 s.</figcaption>
+      </figure>
+      <div>
+        <table class="par">
+          <tbody>
+            <tr><td>model</td><td>SD 1.5, LCM-LoRA fused; UNet in fp16, VAE in fp32 because &ldquo;fp16 decodes go black&rdquo;</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L331-L341">sink.py:331&ndash;341</a></td></tr>
+            <tr><td>a dream</td><td>img2img in latent space, 10 scheduled steps at strength .34 to .44, so 3 or 4 run; guidance 1.5</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L41-L44">sink.py:41&ndash;44</a></td></tr>
+            <tr><td>words</td><td>each dream sits between two prompts, the second mixed in at 8 to 25%</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L45">sink.py:45</a></td></tr>
+            <tr><td>waypoints</td><td>three per dream, at &frac14;, &frac12;, &frac34; of the way, sharing the noise of the dream ahead</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L46">sink.py:46</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L467-L473">sink.py:467&ndash;473</a></td></tr>
+            <tr><td>the walk</td><td>one Catmull-Rom curve<sup class="ref"><a href="#r28">28</a></sup> through all five latents, 12 frames a stretch; blends are spherical<sup class="ref"><a href="#r29">29</a></sup></td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/latent.py#L7-L17">latent.py:7&ndash;17</a></td></tr>
+            <tr><td>upscale</td><td>Real-ESRGAN &times;4<sup class="ref"><a href="#r24">24</a></sup> to 2560 &times; 1920, on the Neural Engine in its own process, since &ldquo;Core ML holds Python&rsquo;s lock&rdquo;</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/upscale.py#L34-L35">upscale.py:34&ndash;35</a></td></tr>
+            <tr><td>pace</td><td>one frame every 2.5 to 3.5 s, from a queue of 6</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L50">sink.py:50</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L510">sink.py:510</a></td></tr>
+          </tbody>
+        </table>
+        <p>The GPU needs about 100 s for a dream&rsquo;s 48 frames. The pour takes 120 s, because the pace has a floor of 2.5 s. So the laptop waits about a sixth of the time: the slowness is chosen, not forced.</p>
+        <p class="note">One mismatch to settle: the doc says about 3 s a dream, the 25 October log about 4 s. Neither was re-timed for this paper.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub2" id="prompts">
+    <h3>The 1,303,344 prompts are walked once each, in a scrambled order that is never stored</h3>
+    <p>431 sets of three subjects &times; 6 orders &times; 28 moods &times; 18 lights. The spring visits index <code>(a&middot;i + b) mod N</code>, with <code>a</code> coprime to <code>N</code>, so every prompt comes up once before any returns. Only <code>a</code>, <code>b</code> and <code>i</code> are saved, so a restart resumes mid-walk <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L76-L99">sink.py:76&ndash;99</a>. At a dream every two minutes, one pass takes 4.96 years.</p>
+  </div>
+
+  <div class="sub2" id="slow">
+    <h3>Change is kept slower than attention notices</h3>
+    <p>Forty-eight frames a dream was a decision of 25 October, up from 16, &ldquo;so the change is just perceptible (you have to watch closely to see it move)&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L48-L49">sink.py:48&ndash;49</a>. Gradual changes with no flicker or cut can go unseen even when large<sup class="ref"><a href="#r30">30</a></sup>. From across a room the basin looks still. Up close, the skull is already a peony.</p>
+  </div>
+
+  <div class="sub2" id="solver">
+    <h3>veritas solves the water on a 256-cell grid in the visitor&rsquo;s browser</h3>
+    <table class="par">
       <tbody>
-      <tr><td>Gray Area, San Francisco</td><td>Cultural Incubator: four months of critiques, a mentor and a public showcase<sup><a href="#r15">15</a></sup></td></tr>
-      <tr><td>Stochastic Labs, Berkeley</td><td>a summer residency for artists, engineers and scientists; its call has come each spring<sup><a href="#r16">16</a></sup></td></tr>
-      <tr><td>Kala Art Institute, Berkeley</td><td>the Kala Fellowship: a residency with a group show at the end<sup><a href="#r17">17</a></sup></td></tr>
-      <tr><td>Prix Ars Electronica, Linz</td><td>free to enter, with a category for interactive art; calls have opened in January<sup><a href="#r18">18</a></sup></td></tr>
+        <tr><td>velocity, pressure</td><td>256 &times; 256 cells; 36 pressure iterations a frame, 24 on small screens</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L54">sync.html:54</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L572">sync.html:572</a></td></tr>
+        <tr><td>the dream, as dye</td><td>768 to 2048 texels across, set from the basin&rsquo;s size on screen</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L76">sync.html:76</a></td></tr>
+        <tr><td>forces</td><td>a vortex at the drain, a stream at the tap, small eddies, the hand, up to 4 remote hands</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L119-L134">sync.html:119&ndash;134</a></td></tr>
+        <tr><td>the tap closes</td><td>when no new frame has come for 20 s, or 8 frame periods if longer</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L377">sync.html:377</a></td></tr>
       </tbody>
     </table>
-    <p>After the first room, the register is the museum&rsquo;s: Ian Cheng&rsquo;s <i>Emissaries</i>, live simulations that never repeat, at MoMA PS1 in 2017<sup><a href="#r19">19</a></sup>; the Whitney&rsquo;s artport sunrise and sunset commissions, 2009 to 2024<sup><a href="#r20">20</a></sup>. vanitas_veritas adds the hand, and a tap anyone in the room can close.</p>
-  </div></details>
-  <p class="code" style="margin-top:13px">sink.pair() <i># a second sink, one water</i></p>
+    <p>The method is Stam&rsquo;s stable fluids<sup class="ref"><a href="#r25">25</a></sup>: move the velocity along itself, then remove its divergence with a pressure solve. The dream rides the flow as pigment and re-forms from the newest frame, except under a gripping hand, where &ldquo;what you hold is the moment you reached in&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L203-L204">sync.html:203&ndash;204</a>.</p>
+  </div>
+
+  <div class="sub2" id="sync">
+    <h3>A hand travels as bursts of points, on relays asked to forget them</h3>
+    <div class="fig2">
+      <figure>
+        <svg viewBox="0 0 380 222" role="img" aria-label="Grip against seconds held: an exponential decay from 1 to 0.55 after one second and 0.05 after five.">
+          <text class="ax" transform="translate(13 95) rotate(-90)" text-anchor="middle">grip (1 = water follows hand)</text>
+          <line class="axl" x1="56" y1="20" x2="56" y2="170"/><line class="axl" x1="56" y1="170" x2="360" y2="170"/>
+          <g class="tk">
+            <line x1="50" x2="56" y1="170" y2="170"/><text x="46" y="174" text-anchor="end">0</text>
+            <line x1="50" x2="56" y1="95" y2="95"/><text x="46" y="99" text-anchor="end">0.5</text>
+            <line x1="50" x2="56" y1="20" y2="20"/><text x="46" y="24" text-anchor="end">1</text>
+            <line x1="56.0" x2="56.0" y1="170" y2="176"/><text x="56.0" y="190" text-anchor="middle">0</text><line x1="116.8" x2="116.8" y1="170" y2="176"/><text x="116.8" y="190" text-anchor="middle">1</text><line x1="177.6" x2="177.6" y1="170" y2="176"/><text x="177.6" y="190" text-anchor="middle">2</text><line x1="238.4" x2="238.4" y1="170" y2="176"/><text x="238.4" y="190" text-anchor="middle">3</text><line x1="299.2" x2="299.2" y1="170" y2="176"/><text x="299.2" y="190" text-anchor="middle">4</text><line x1="360.0" x2="360.0" y1="170" y2="176"/><text x="360.0" y="190" text-anchor="middle">5</text>
+          </g>
+          <path class="ln" d="M56.0 20.0 L63.6 30.6 L71.2 40.5 L78.8 49.7 L86.4 58.2 L94.0 66.1 L101.6 73.5 L109.2 80.3 L116.8 86.7 L124.4 92.6 L132.0 98.1 L139.6 103.2 L147.2 107.9 L154.8 112.3 L162.4 116.4 L170.0 120.2 L177.6 123.7 L185.2 127.0 L192.8 130.1 L200.4 132.9 L208.0 135.5 L215.6 138.0 L223.2 140.2 L230.8 142.4 L238.4 144.3 L246.0 146.1 L253.6 147.8 L261.2 149.4 L268.8 150.9 L276.4 152.2 L284.0 153.5 L291.6 154.6 L299.2 155.7 L306.8 156.7 L314.4 157.7 L322.0 158.6 L329.6 159.4 L337.2 160.1 L344.8 160.8 L352.4 161.5 L360.0 162.1"/>
+          <line class="gd" x1="116.8" y1="170" x2="116.8" y2="86.7"/>
+          <g class="me"><circle cx="116.8" cy="86.7" r="5"/><text class="v" x="128" y="84">0.55 after 1 s</text></g>
+          <text class="ax" x="208" y="212" text-anchor="middle">seconds held</text>
+        </svg>
+        <figcaption><b>Figure 3. Water slips from a held hand with a 1.7 s time constant.</b> <code>grip = e<sup>&minus;t/1.7</sup></code> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L555">sync.html:555</a>; the basin&rsquo;s own readout shows <code>grip = 0.55</code> at one second. Letting go ends it within a third of a second.</figcaption>
+      </figure>
+      <div>
+        <ol class="seq">
+          <li><b>sample</b> the hand&rsquo;s place in the basin, as fractions of its width and height</li>
+          <li><b>send</b> at most every 150 ms, at most 24 points, signed with a key made on page load and never saved <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L454-L464">sync.html:454&ndash;464</a></li>
+          <li><b>relay</b> through damus, nos.lol and primal as an ephemeral event<sup class="ref"><a href="#r26">26</a></sup> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L422-L423">sync.html:422&ndash;423</a></li>
+          <li><b>replay</b> 180 ms late, spread over 150 ms, so the hand moves as it moved <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L448">sync.html:448</a></li>
+          <li><b>forget</b> a hand silent for 4 s; hold at most 16, push the water with 4 <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L445">sync.html:445</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L470-L475">sync.html:470&ndash;475</a></li>
+        </ol>
+        <pre class="msg">kind     20777
+tags     [["t", "veritas-basin"]]
+content  { "p": [[u, v], &hellip;],   <i>up to 24 points</i>
+           "d": 0 | 1,           <i>gripping</i>
+           "s": "web" | "hand" | "sink" }</pre>
+        <p class="note">The whole message <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L461">sync.html:461</a>. <code>s</code> is why a hand at the sink shows gold in every other basin.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub2" id="tap">
+    <h3>The handle is one keypress, and a lost window can never leave the sink off</h3>
+    <p>Held, the handle sends Space. The sink&rsquo;s page posts <code>off</code> to the spring with a key only that machine holds; the spring stops dreaming and marks the feed <code>tap: false</code>; every basin reads that within a poll and drains <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L534-L540">sync.html:534&ndash;540</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L183-L186">sink.py:183&ndash;186</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L209-L213">sink.py:209&ndash;213</a>. If the page loses focus mid-hold, the tap reopens by itself <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L540">sync.html:540</a>.</p>
+  </div>
+
+  <div class="sub2" id="face">
+    <h3>A face is found, greyed, used as a reference, and gone 6 s after the last frame</h3>
+    <ol class="seq wide">
+      <li><b>every 2 s</b> the sink&rsquo;s page posts one camera frame, with the key <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L503-L510">sync.html:503&ndash;510</a></li>
+      <li><b>find</b> the largest face with a Haar cascade<sup class="ref"><a href="#r31">31</a></sup>; no face, nothing happens <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L390-L399">sink.py:390&ndash;399</a></li>
+      <li><b>grey</b> it: &ldquo;skin would turn the whole frame gold&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L400">sink.py:400</a></li>
+      <li><b>steer</b> the next dream with it through IP-Adapter<sup class="ref"><a href="#r32">32</a></sup>, at weight 0.7, as a marble statue with closed eyes <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L42">sink.py:42</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L71-L72">sink.py:71&ndash;72</a></li>
+      <li><b>refresh</b> the likeness every 10 s while they stay <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L410-L411">sink.py:410&ndash;411</a></li>
+      <li><b>drop</b> it when no frame has come for 6 s <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L414">sink.py:414</a></li>
+    </ol>
+    <p>The frame lives in one list in memory, &ldquo;at most one face waiting&rdquo; <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L192">sink.py:192</a>. No code path writes it, compares it or names it. What does leave the room is the dream it steered, which may look like the person, as every dream goes to every basin.</p>
+  </div>
+
+  <div class="sub2" id="kept">
+    <h3>Sixty frames and a counter are all the disk holds</h3>
+    <table class="kept">
+      <thead><tr><th>what</th><th>where it goes</th><th>kept</th><th></th></tr></thead>
+      <tbody>
+        <tr><td data-l="what">dreams</td><td data-l="goes">the feed folder, then every basin</td><td data-l="kept">the newest 60, then deleted</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L181-L182">sink.py:181&ndash;182</a></td></tr>
+        <tr><td data-l="what">place in the prompts</td><td data-l="goes"><code>state.json</code>: <code>a</code>, <code>b</code>, <code>i</code>, a frame number</td><td data-l="kept">yes</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L179-L180">sink.py:179&ndash;180</a></td></tr>
+        <tr><td data-l="what">her hand-made pictures</td><td data-l="goes">read from an inbox; path, size and hash noted</td><td data-l="kept">never moved or deleted</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L123-L125">sink.py:123&ndash;125</a></td></tr>
+        <tr><td data-l="what">a face</td><td data-l="goes">memory of the spring</td><td data-l="kept">no</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L192">sink.py:192</a></td></tr>
+        <tr><td data-l="what">a hand</td><td data-l="goes">three public relays, then other basins</td><td data-l="kept">no, by the relays&rsquo; convention</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L420-L421">sync.html:420&ndash;421</a></td></tr>
+        <tr><td data-l="what">a visitor on the web</td><td data-l="goes">a basin may fetch <code>now.json</code> and frames, nothing else</td><td data-l="kept">no log is written by the spring</td><td><a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L40">sink.py:40</a> <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/code/sink.py#L231">sink.py:231</a></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Hosts in between (the page&rsquo;s host, the tunnel, the relays) see a network address per connection, as any server does.</p>
+  </div>
 </section>
 
-<section id="who">
-  <h2><i>08</i>Kat Titterton signs her code-poems macrofluidic</h2>
-  <p><b>Generative artist:</b> <i>Bare Metal</i>, a solo generative-art exhibit at Human Tech Week, San Francisco, 2025; <i>Vanitas Veritas</i>, 2026<sup><a href="#r21">21</a></sup>.</p>
-  <p><b>Imaging scientist:</b> expansion microscopy at MIT&rsquo;s Synthetic Neurobiology Group; the Cell Painting screens behind two of the largest such datasets, at Axiom Bio; tau-aggregation screens and microfluidic neuron-culture devices at AbbVie; 8 peer-reviewed papers<sup><a href="#r21">21</a></sup>.</p>
-  <p><b>Freediver:</b> she knows what a breath of water costs.</p>
-  <p>Contact: <a href="mailto:katherinetitterton@gmail.com">katherinetitterton@gmail.com</a></p>
-  <p class="code" style="margin-top:13px">return we <i># every hand in the water</i></p>
+<section id="open">
+  <h2><i>05</i>What is not measured, not built or not decided</h2>
+  <div class="two">
+    <div>
+      <h3>For Kat: reasons this paper could not find on record</h3>
+      <ol class="qs">
+        <li id="q-live"><b>The loop to live water.</b> Is &ldquo;a handle must stop something running&rdquo; the reason, or was it something else?</li>
+        <li id="q-model"><b>The model.</b> Were larger models tried and dropped, or was SD 1.5 the first that fit?</li>
+        <li id="q-camera"><b>The camera.</b> Why did the 2 s hold go on 26 October?</li>
+        <li id="q-steel"><b>Steel over stone.</b> What sent the design back to stainless?</li>
+        <li id="q-show"><b>The show.</b> Was the June piece submitted to, or shown in, <i>the Epistemologies of Slop</i>? This paper says only &ldquo;made for&rdquo;.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Not yet true, or not yet known</h3>
+      <ul class="qs">
+        <li><b>vanitas is designed, not built.</b> No room is confirmed.</li>
+        <li><b>Power draw is unmeasured,</b> so the sink&rsquo;s own water footprint is too.</li>
+        <li><b>The spring has no lasting address.</b> <code>SPRING_HOME</code> is empty, so the public page is dry unless the spring runs through a tunnel <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/4e034e1b8f7812c6aeb2fbedab6fefe2bbbd7b7e/verse/sync.html#L50">sync.html:50</a>.</li>
+        <li><b>Recovery from a power cut is designed</b> and untested on the real machine.</li>
+        <li><b>veritas is untested by touch</b> on a real phone (HANDOFF, open list).</li>
+        <li><b>The camera&rsquo;s sign, light and assessment</b> are drafts.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="timeline">
+  <h2><i>06</i>Made for tiat&rsquo;s Epistemologies of Slop in summer 2026, then rebuilt around live water that autumn</h2>
+  <div class="fig2">
+    <figure>
+      <svg viewBox="0 0 380 462" role="img" aria-label="Timeline to scale from 26 June to 28 November 2026.">
+        <line class="axl" x1="96" y1="30" x2="96" y2="433"/>
+        <rect class="band" x="92" y="30" width="8" height="75.4" rx="4"/>
+        <g class="tk">
+          <line x1="88" x2="96" y1="43" y2="43"/><text x="82" y="47" text-anchor="end">Jul</text>
+          <line x1="88" x2="96" y1="123.6" y2="123.6"/><text x="82" y="127.6" text-anchor="end">Aug</text>
+          <line x1="88" x2="96" y1="204.2" y2="204.2"/><text x="82" y="208.2" text-anchor="end">Sep</text>
+          <line x1="88" x2="96" y1="282.2" y2="282.2"/><text x="82" y="291" text-anchor="end">Oct</text>
+          <line x1="88" x2="96" y1="362.8" y2="362.8"/><text x="82" y="366.8" text-anchor="end">Nov</text>
+        </g>
+        <g class="ev">
+          <circle cx="96" cy="30" r="4"/><text class="v" x="112" y="34">26 Jun</text><text class="d" x="112" y="50">the loop: 8 pictures melted into one</text><text class="d" x="112" y="66">the show opens at tiat</text>
+          <circle cx="96" cy="105.4" r="4"/><text class="v" x="112" y="109.4">25 Jul</text><text class="d" x="112" y="125.4">the show closes</text>
+          <circle cx="96" cy="277" r="4"/><text class="v" x="112" y="272">29 Sep</text><text class="d" x="112" y="288">veri+as, a first page on the web</text>
+          <circle cx="96" cy="345.9" r="4"/><text class="v" x="112" y="340">25 to 26 Oct</text><text class="d" x="112" y="356">the spring replaces the loop</text><text class="d" x="112" y="372">veritas, and hands over relays</text><text class="d" x="112" y="388">real water; steel; the camera&rsquo;s hold goes</text>
+          <circle cx="96" cy="433" r="4"/><text class="v" x="112" y="430">28 Nov</text><text class="d" x="112" y="446">veritas public; vanitas designed, not built</text>
+        </g>
+        <text class="bl" x="112" y="88">Epistemologies of Slop on view</text>
+      </svg>
+      <figcaption><b>Figure 4. Five months, to scale.</b> Dates from the repository&rsquo;s commits<sup class="ref"><a href="#r33">33</a></sup> and tiat&rsquo;s listings<sup class="ref"><a href="#r7">7</a><span class="cm">, </span><a href="#r8">8</a></sup>.</figcaption>
+    </figure>
+    <div>
+      <p>The first commit is dated the day the show opened: a rendered loop and the submission docs. Everything this paper describes as live, the spring, the solver, the shared hands, the real water, arrived in two days of October.</p>
+      <p>The frame did not change. The piece still answers the call it was made for: what counts as knowing, when pictures cost nothing to make? Its answer is a tap someone has to choose to leave open.</p>
+    </div>
+  </div>
 </section>
 
 <section id="hosts">
-  <h2><i>09</i>For hosts and juries: texts, formats and what it needs in a room</h2>
+  <h2><i>A</i>For hosts and juries: texts, formats and what it needs in a room</h2>
   <p class="sub note">What is marked designed or proposed is planned, not confirmed.</p>
   <details id="hosts-texts"><summary>texts to paste</summary><div class="in">
     <p class="paste"><span class="k">title</span>vanitas_veritas</p>
@@ -341,31 +726,43 @@
 </section>
 
 <section id="sources">
-  <h2><i>&middot;</i>sources</h2>
+  <h2><i>B</i>Sources</h2>
+  <p class="note">Each was opened and read for the claim it supports on 28 November 2026, unless tagged. Quotes from code link to the line, pinned to commit 4e034e1.</p>
   <ol class="refs">
-    <li id="r1">Li, P., Yang, J., Islam, M. A., &amp; Ren, S. (2023). Making AI less &ldquo;thirsty&rdquo;: Uncovering and addressing the secret water footprint of AI models. <i>arXiv</i>:2304.03271. <a href="https://arxiv.org/abs/2304.03271">arxiv.org/abs/2304.03271</a></li>
-    <li id="r2">Hayes, C. (2025, October 2). A place for TIAT. <i>Gazetteer SF</i>. <a href="https://sf.gazetteer.co/a-place-for-tiat">sf.gazetteer.co/a-place-for-tiat</a></li>
-    <li id="r3">Feiner, L. (2022, October 26). Elon Musk carried a sink into Twitter on Wednesday as deal nears close. <i>CNBC</i>, via NBC Bay Area. <a href="https://www.nbcbayarea.com/news/business/money-report/elon-musk-carried-a-sink-into-twitter-on-wednesday-as-deal-nears-close/3059644/">nbcbayarea.com</a></li>
-    <li id="r4">de Gheyn II, J. (1603). <i>Vanitas Still Life</i>. The Metropolitan Museum of Art, 1974.1. <a href="https://www.metmuseum.org/art/collection/search/436485">metmuseum.org</a></li>
-    <li id="r5">Claesz, P. (1628). <i>Vanitas Still Life with the Spinario</i>. Rijksmuseum, SK-A-3930. <a href="https://www.rijksmuseum.nl/en/collection/SK-A-3930">rijksmuseum.nl</a></li>
-    <li id="r6">Potter, P. S. (1646). <i>Vanitas Still Life</i>. Rijksmuseum, SK-C-204. <a href="https://www.rijksmuseum.nl/en/collection/SK-C-204">rijksmuseum.nl</a></li>
-    <li id="r7">van der Schoor, A. J. (c.&nbsp;1660&ndash;65). <i>Vanitas Still Life</i>. Rijksmuseum, SK-A-1342. <a href="https://www.rijksmuseum.nl/en/collection/SK-A-1342">rijksmuseum.nl</a></li>
-    <li id="r8">Collier, E. (1662). <i>Vanitas Still Life</i>. The Metropolitan Museum of Art, 71.19. <a href="https://www.metmuseum.org/art/collection/search/435918">metmuseum.org</a></li>
-    <li id="r9">van Oosterwijck, M. (c.&nbsp;1675). <i>Vanitas Still Life</i>. Rijksmuseum, SK-A-5104. <a href="https://www.rijksmuseum.nl/en/collection/SK-A-5104">rijksmuseum.nl</a></li>
-    <li id="r10">Bennett, M., Schatz, M. F., Rockwood, H., &amp; Wiesenfeld, K. (2002). Huygens&rsquo;s clocks. <i>Proceedings of the Royal Society of London. Series A</i>, 458(2019), 563&ndash;579. <a href="https://doi.org/10.1098/rspa.2001.0888">doi:10.1098/rspa.2001.0888</a></li>
-    <li id="r11">Titterton, K. (2026). <i>Vanitas Veritas</i>: web doc (printed as the submission) and build guide for tiat&rsquo;s <i>Epistemologies of Slop</i> open call. <a href="https://kat-titter.github.io/vanitas-veritas/">kat-titter.github.io/vanitas-veritas</a></li>
-    <li id="r12">Rombach, R., Blattmann, A., Lorenz, D., Esser, P., &amp; Ommer, B. (2022). High-resolution image synthesis with latent diffusion models. In <i>2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)</i> (pp. 10674&ndash;10685). IEEE. <a href="https://doi.org/10.1109/CVPR52688.2022.01042">doi:10.1109/CVPR52688.2022.01042</a></li>
-    <li id="r13">Luo, S., Tan, Y., Patil, S., Gu, D., von Platen, P., Passos, A., Huang, L., Li, J., &amp; Zhao, H. (2023). LCM-LoRA: A universal Stable-Diffusion acceleration module. <i>arXiv</i>:2311.05556. <a href="https://arxiv.org/abs/2311.05556">arxiv.org/abs/2311.05556</a></li>
-    <li id="r14">Stam, J. (1999). Stable fluids. In <i>Proceedings of the 26th Annual Conference on Computer Graphics and Interactive Techniques (SIGGRAPH &rsquo;99)</i> (pp. 121&ndash;128). ACM. <a href="https://doi.org/10.1145/311535.311548">doi:10.1145/311535.311548</a></li>
-    <li id="r15">Gray Area Foundation for the Arts. (n.d.). <i>Cultural Incubator</i>. Retrieved 25 October 2026. <a href="https://grayarea.org/create/cultural-incubator/">grayarea.org/create/cultural-incubator</a></li>
-    <li id="r16">NYU ITP. (2026, May 26). Open call for Stochastic Labs, deadline May 31st. Retrieved 25 October 2026. <a href="https://itp.nyu.edu/opportunities/2026/05/26/call-open-call-for-stochastic-labs-deadline-may-31st/">itp.nyu.edu/opportunities</a></li>
-    <li id="r17">Kala Art Institute. (n.d.). <i>Residencies</i>: the Kala Fellowship. Retrieved 25 October 2026. <a href="https://www.kala.org/residencies/">kala.org/residencies</a></li>
-    <li id="r18">Ars Electronica. (n.d.). <i>Prix Ars Electronica</i>: open call. Retrieved 25 October 2026. <a href="https://ars.electronica.art/prix/en/opencall">ars.electronica.art/prix</a></li>
-    <li id="r19">The Museum of Modern Art. (2017). <i>Ian Cheng: Emissaries</i>, MoMA PS1, 9 April&ndash;24 September 2017. <a href="https://www.moma.org/calendar/exhibitions/3656">moma.org</a></li>
-    <li id="r20">Whitney Museum of American Art. (n.d.). Sunrise/Sunset commissions, artport, 2009&ndash;2024. <a href="https://whitney.org/artport/commissions/sunrise-sunset">whitney.org</a></li>
-    <li id="r21">Titterton, K. (2026). Curriculum vitae. <a href="https://kat-titter.github.io/kat-titter/cv.html">kat-titter.github.io/kat-titter/cv.html</a></li>
-  </ol>
-  <p class="note">Open-call sources as retrieved on 25 October 2026; page revised 28 November 2026.</p>
+  <li id="r1">Titterton, K. (2026). <i>Vanitas Veritas</i>: the doc, and its build guide. <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">kat-titter.github.io/vanitas-veritas</a>.</li>
+  <li id="r2">Li, P., Yang, J., Islam, M. A., &amp; Ren, S. (2025). Making AI less &lsquo;thirsty&rsquo;. <i>Communications of the ACM</i>, 68(7), 54&ndash;61. <a href="https://doi.org/10.1145/3724499">doi:10.1145/3724499</a>. Figures quoted from the preprint&rsquo;s abstract, <a href="https://arxiv.org/abs/2304.03271">arXiv:2304.03271</a>.</li>
+  <li id="r3">Mistral AI. (2025). Our contribution to a global environmental standard for AI. <a href="https://mistral.ai/news/our-contribution-to-a-global-environmental-standard-for-ai">mistral.ai/news</a>.</li>
+  <li id="r4">Elsworth, C., Huang, K., Patterson, D., Schneider, I., Sedivy, R., Goodman, S., Townsend, B., Ranganathan, P., Dean, J., Vahdat, A., Gomes, B., &amp; Manyika, J. (2025). Measuring the environmental impact of delivering AI at Google scale. <a href="https://arxiv.org/abs/2508.15734">arXiv:2508.15734</a>.</li>
+  <li id="r5">Merriam-Webster. (2025). Word of the Year 2025: Slop. <a href="https://www.merriam-webster.com/wordplay/word-of-the-year">merriam-webster.com</a>.</li>
+  <li id="r6">Willison, S. (2024, May 8). Slop is the new name for unwanted AI-generated content. <a href="https://simonwillison.net/2024/May/8/slop/">simonwillison.net</a>.</li>
+  <li id="r7">tiat. (2026). the Epistemologies of Slop: art and tech exhibition opening, 26 June 2026. <a href="https://luma.com/slop">luma.com/slop</a>. Address from <a href="https://tiat.place/">tiat.place</a>.</li>
+  <li id="r8">tiat. (2026). the Epistemologies of Slop: closing reception, 25 July 2026. <a href="https://luma.com/epistemologies">luma.com/epistemologies</a>.</li>
+  <li id="r9">Hayes, C. (2025, October 2). A place for TIAT. <i>Gazetteer SF</i>. <a href="https://sf.gazetteer.co/a-place-for-tiat">sf.gazetteer.co</a>.</li>
+  <li id="r10">Feiner, L. (2022, October 26). Elon Musk carried a sink into Twitter on Wednesday as deal nears close. CNBC, via NBC Bay Area. <a href="https://www.nbcbayarea.com/news/business/money-report/elon-musk-carried-a-sink-into-twitter-on-wednesday-as-deal-nears-close/3059644/">nbcbayarea.com</a>.</li>
+  <li id="r11">Liedtke, W. A. (2003). Still-life painting in northern Europe, 1600&ndash;1800. <i>Heilbrunn Timeline of Art History</i>. The Metropolitan Museum of Art. <a href="https://www.metmuseum.org/essays/still-life-painting-in-northern-europe-1600-1800">metmuseum.org</a>.</li>
+  <li id="r12">de Gheyn II, J. (1603). <i>Vanitas Still Life</i>. The Metropolitan Museum of Art, 1974.1. <a href="https://www.metmuseum.org/art/collection/search/436485">metmuseum.org</a>.</li>
+  <li id="r13">Goldgar, A. (2007). <i>Tulipmania: Money, honor, and knowledge in the Dutch Golden Age</i>. University of Chicago Press. <a href="https://press.uchicago.edu/ucp/books/book/chicago/T/bo5414939.html">press.uchicago.edu</a>. Publisher&rsquo;s record read; the book itself was not.</li>
+  <li id="r14">Boissoneault, L. (2017, September 18). There never was a real tulip fever. <i>Smithsonian Magazine</i>. <a href="https://www.smithsonianmag.com/history/there-never-was-real-tulip-fever-180964915/">smithsonianmag.com</a>. Source of the Goldgar quotation.</li>
+  <li id="r15">The Museum of Modern Art. (2014). <i>Robert Gober: The Heart Is Not a Metaphor</i>, selected works. <a href="https://www.moma.org/slideshows/31">moma.org/slideshows/31</a>.</li>
+  <li id="r16">Haacke, H. (1963&ndash;1965). <i>Condensation Cube</i>. The Museum of Contemporary Art, Los Angeles, 2008.69. <a href="https://www.moca.org/collection/work/condensation-cube">moca.org</a>.</li>
+  <li id="r17">Goldberg, K., &amp; Santarromana, J. (1995&ndash;2004). <i>The Telegarden</i>. Ars Electronica Museum, Linz. <a href="https://goldberg.berkeley.edu/garden/Ars/">goldberg.berkeley.edu/garden/Ars</a>.</li>
+  <li id="r18">The Museum of Modern Art. (2017). <i>Ian Cheng: Emissaries</i>, MoMA PS1, 9 April&ndash;24 September 2017. <a href="https://www.moma.org/calendar/exhibitions/3656">moma.org</a>.</li>
+  <li id="r19">Whitney Museum of American Art. (n.d.). <i>Sunrise/Sunset</i>, artport, 2009&ndash;2024. <a href="https://whitney.org/artport/commissions/sunrise-sunset">whitney.org</a>.</li>
+  <li id="r20">Bennett, M., Schatz, M. F., Rockwood, H., &amp; Wiesenfeld, K. (2002). Huygens&rsquo;s clocks. <i>Proceedings of the Royal Society of London A</i>, 458(2019), 563&ndash;579. <a href="https://doi.org/10.1098/rspa.2001.0888">doi:10.1098/rspa.2001.0888</a>. Record verified at Crossref; the account of the clocks is from memory.</li>
+  <li id="r21">Strogatz, S. H. (2000). From Kuramoto to Crawford: exploring the onset of synchronization in populations of coupled oscillators. <i>Physica D</i>, 143(1&ndash;4), 1&ndash;20. <a href="https://doi.org/10.1016/S0167-2789(00)00094-4">doi:10.1016/S0167-2789(00)00094-4</a>. Record verified at Crossref.</li>
+  <li id="r22">Rombach, R., Blattmann, A., Lorenz, D., Esser, P., &amp; Ommer, B. (2022). High-resolution image synthesis with latent diffusion models. <i>CVPR 2022</i>, 10674&ndash;10685. <a href="https://doi.org/10.1109/CVPR52688.2022.01042">doi:10.1109/CVPR52688.2022.01042</a>.</li>
+  <li id="r23">Luo, S., Tan, Y., Patil, S., Gu, D., von Platen, P., Passos, A., Huang, L., Li, J., &amp; Zhao, H. (2023). LCM-LoRA: A universal Stable-Diffusion acceleration module. <a href="https://arxiv.org/abs/2311.05556">arXiv:2311.05556</a>.</li>
+  <li id="r24">Wang, X., Xie, L., Dong, C., &amp; Shan, Y. (2021). Real-ESRGAN: Training real-world blind super-resolution with pure synthetic data. <i>ICCV Workshops 2021</i>, 1905&ndash;1914. <a href="https://doi.org/10.1109/ICCVW54120.2021.00217">doi:10.1109/ICCVW54120.2021.00217</a>.</li>
+  <li id="r25">Stam, J. (1999). Stable fluids. <i>SIGGRAPH &rsquo;99</i>, 121&ndash;128. <a href="https://doi.org/10.1145/311535.311548">doi:10.1145/311535.311548</a>. Record verified at Crossref; the one-line summary of the method is from memory.</li>
+  <li id="r26">Nostr protocol. (n.d.). NIP-01: Basic protocol flow description. <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">github.com/nostr-protocol/nips</a>.</li>
+  <li id="r27">European Data Protection Board. (2020). Guidelines 3/2019 on processing of personal data through video devices. <a href="https://www.edpb.europa.eu/sites/default/files/files/file1/edpb_guidelines_201903_video_devices_en_0.pdf">edpb.europa.eu</a>. Link checked; read in the project&rsquo;s research of 25 October 2026, not again for this paper.</li>
+  <li id="r28">Catmull, E., &amp; Rom, R. (1974). A class of local interpolating splines. In <i>Computer Aided Geometric Design</i> (pp. 317&ndash;326). Academic Press. <a href="https://doi.org/10.1016/B978-0-12-079050-0.50020-5">doi:10.1016/B978-0-12-079050-0.50020-5</a>.</li>
+  <li id="r29">Shoemake, K. (1985). Animating rotation with quaternion curves. <i>ACM SIGGRAPH Computer Graphics</i>, 19(3), 245&ndash;254. <a href="https://doi.org/10.1145/325165.325242">doi:10.1145/325165.325242</a>.</li>
+  <li id="r30">Simons, D. J., Franconeri, S. L., &amp; Reimer, R. L. (2000). Change blindness in the absence of a visual disruption. <i>Perception</i>, 29(10), 1143&ndash;1154. <a href="https://doi.org/10.1068/p3104">doi:10.1068/p3104</a>. Record verified at Crossref; the finding as summarised in the project&rsquo;s log of 25 October 2026.</li>
+  <li id="r31">Viola, P., &amp; Jones, M. (2001). Rapid object detection using a boosted cascade of simple features. <i>CVPR 2001</i>, 1, I-511&ndash;I-518. <a href="https://doi.org/10.1109/CVPR.2001.990517">doi:10.1109/CVPR.2001.990517</a>.</li>
+  <li id="r32">Ye, H., Zhang, J., Liu, S., Han, X., &amp; Yang, W. (2023). IP-Adapter: Text compatible image prompt adapter for text-to-image diffusion models. <a href="https://arxiv.org/abs/2308.06721">arXiv:2308.06721</a>.</li>
+  <li id="r33">Titterton, K. (2026). vanitas-veritas, source repository. <a href="https://github.com/kat-titter/vanitas-veritas">github.com/kat-titter/vanitas-veritas</a>.</li>
+</ol>
 </section>
 
 </div>
