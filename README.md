@@ -63,3 +63,7 @@ The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/
 ## Colophon
 
 Stable Diffusion 1.5 with LCM-LoRA, Real-ESRGAN, stable fluids (Stam, 1999); Midjourney for the style, by hand. Built with Claude and Claude Code. Code under the [MIT License](LICENSE); the images are the artist's.
+
+## History
+
+Commit messages were reworded on 2026-12-06 to describe the changes only; the files at every commit are unchanged.
