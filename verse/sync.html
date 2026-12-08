@@ -54,7 +54,7 @@ let SPRING = params.has('spring') ? (params.get('spring') || 'feed/') : SPRING_H
 if (!SPRING && !params.get('img')) fetch(POINTER_HOME + '?t=' + Date.now(), { cache:'no-store' }).then((r) => r.json()).then((j) => { if (j && j.feed) SPRING = j.feed; }).catch(() => {});   // on either public address: where the spring is now (one pointer, which sink.py rewrites)
 const SMALL = Math.min(innerWidth, innerHeight) < 600 || matchMedia('(pointer: coarse)').matches;
 const SIM = 256, PI_N = SMALL ? 24 : 36, BX = 0.46, BY = 0.345;   // the basin: a rectangle, 4:3 like the dreams
-// the water's body: thick and slow by default, like oobleck, stiffening under a hard stroke and giving slowly; ?goo=0 is the old, quick water.
+// the water's body: thick and slow by default, stiff at rest and flowing under a hard push, so a stroke pulls one long ribbon, never a curl; ?goo=0 is the old, quick water.
 // ?goo=0..1 blends the two; each knob also takes its own param: visc (pull toward neighbours, 1/s), thick (how much shear stiffens it; below 0 it thins, like ketchup), ease (s for the hand's push to arrive),
 // yield (hand speed, basin widths/s, past which the water resists), diss (momentum lost, 1/s), conf (eddies kept alive), lock (how fast a held palm grips, 1/s)
 const GOO = Math.max(0, Math.min(1, +(params.get('goo') ?? 1) || 0));
@@ -62,7 +62,7 @@ const knob = (k, quick, goo, lo = 0) => params.has(k) ? Math.max(lo, +params.get
 // the tap pours light, not water (the piece runs on electricity): a bulb at the tap is lit while it runs; turned off, the dream freezes, the light leaves the basin
 // slowly to black and what is left drains. ?light=0: the old tap, no bulb, the dream keeps re-forming
 const LIGHT = params.get('light') !== '0';
-const VISC = knob('visc', 0, 10), THICK = knob('thick', 0, 1, -1), EASE = knob('ease', 0, 0.5), YIELD = knob('yield', 0, 0.3), DISS = knob('diss', 0.35, 0.9), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 4);
+const VISC = knob('visc', 0, 14), THICK = knob('thick', 0, -0.3, -1), EASE = knob('ease', 0, 0.15), YIELD = knob('yield', 0, 0), DISS = knob('diss', 0.35, 0.7), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 12);   // the default: ketchup, stiff at rest, a hard push flows in one long ribbon (picked from a grid of honey, oobleck, ketchup)
 let DYE = 1024, BIG = false;                       // the water's own resolution, set from the basin's size on screen
 const TAP = [0.5, 0.5 + 0.27];
 
