@@ -7,12 +7,21 @@
 #                                                 it reads HEAD:verse/, so it works only once the move to verse/ is committed)
 # The link preview (og.jpg, 1200x630, about 60 KB: an image from iii on ink) lives only in the published repo, never here
 # (no binaries in the source repo); the meta tags that point at it are added at publish time.
-#   add --push to commit and push (otherwise it only writes the files)
+#   add --push to commit and push (otherwise it only writes the files); --dest=<folder> writes to another checkout of the site
 import pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-DEST = pathlib.Path.home() / 'Claude/Projects/veritas'
 args = set(sys.argv[1:])
+DEST = pathlib.Path(next((x.split('=', 1)[1] for x in args if x.startswith('--dest=')), pathlib.Path.home() / 'Claude/Projects/veritas')).expanduser()   # --dest=<folder>: another checkout of the site (a branch for a pull request)
+
+def reservoir():                                      # the stored dreams the web basin pours while the spring sleeps: checked, never built here
+    res = DEST / 'reservoir'                          # (copied in from [syn[k]]hole's, one water; frames only in the site repo, as og.jpg)
+    if not (res / 'index.json').exists(): sys.exit(f'no reservoir in {DEST}: without it the web basin is dry; nothing written')
+    import json; runs = json.loads((res / 'index.json').read_text())['runs']
+    missing = [f for r in runs for f in r if not (res / f).exists()]; total = sum(f.stat().st_size for f in res.iterdir())
+    if missing or total > 6_000_000: sys.exit(f'reservoir: {len(missing)} listed frames missing, {total} bytes (6,000,000 at most); nothing written')
+    return f'reservoir: {len(runs)} dreams, {sum(len(r) for r in runs)} frames, {total} bytes'
+print(reservoir())
 
 def read(name, committed=False):
     if committed:
