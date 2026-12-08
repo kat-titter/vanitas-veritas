@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>vanitas veritas</title>
 <script src="./support.js"></script>
-<style>[data-promptline]::after { content: attr(data-text); white-space:pre; } [data-promptline] { overflow:hidden; }@media (max-width: 680px) { .vv-price { grid-template-columns:minmax(0,1fr) !important; } }
+<style>[data-promptline]::after { content: attr(data-text); white-space:pre-wrap; } [data-promptline] { overflow:hidden; }@media (max-width: 680px) { .vv-price { grid-template-columns:minmax(0,1fr) !important; } }
 </style>
 <style>
 .vv-card { position:relative; background:#100f0d; border:1px solid rgba(236,231,221,.1); padding:20px 22px 18px; min-width:0; }
@@ -108,8 +108,12 @@
 .vv-printonly { display:none; }
 .vv-plates { margin-top:34px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:34px 21px; }
 .vv-plates figure { margin:0; min-width:0; }
-.vv-plate { aspect-ratio:6/5; }
-.vv-plate img { display:block; width:100%; height:100%; object-fit:contain; object-position:0 100%; filter:drop-shadow(0 12px 22px rgba(0,0,0,.6)); cursor:zoom-in; }
+.vv-plate { aspect-ratio:1; overflow:hidden; background:#000; }
+.vv-plate img { display:block; width:100%; height:100%; object-fit:cover; object-position:var(--at,50% 50%); cursor:zoom-in; transition:transform .6s cubic-bezier(.2,.7,.2,1); }
+.vv-plate img:hover, .vv-plate img:focus-visible { transform:scale(1.03); }
+[data-lbitem] { cursor:zoom-in; }
+.vv-ph { display:inline-block; }
+@media (max-width: 600px) { .vv-ph { display:inline; } }
 .vv-plates figcaption { margin-top:13px; font-family:'Space Grotesk',sans-serif; font-size:13px; line-height:1.5; color:#A8A298; }
 .vv-plates figcaption b { display:block; font-weight:520; color:#ECE7DD; }
 .vv-plates figcaption a { color:#8A8378; text-decoration:none; border-bottom:1px dotted rgba(236,231,221,.35); transition:color .25s, border-color .25s; }
@@ -131,7 +135,7 @@
   [data-live] { display:block !important; }
   .vv-printonly { display:block !important; }
   .vv-loopwrap { display:block !important; margin-top:14px !important; }
-  .vv-plates { gap:14px 14px; margin-top:18px; } .vv-plate img { filter:none; } .vv-plates figcaption { font-size:10px; margin-top:6px; } .vv-plates figcaption a { border:0; }
+  .vv-plates { gap:14px 14px; margin-top:18px; } .vv-plate img { transform:none !important; } .vv-plates figcaption { font-size:10px; margin-top:6px; } .vv-plates figcaption a { border:0; }
   section[data-screen-label="Hero"] > div:last-of-type { padding:50px 54px 54px !important; }
   [data-zoombig], .vv-verlabel { max-width:380px !important; }
   section[data-screen-label="Hero"] * { text-shadow:none !important; }
@@ -183,7 +187,7 @@
       <div>
         <div data-swaptitle data-noprint style="font-family:'Bricolage Grotesque',sans-serif; font-weight:600; line-height:.9; letter-spacing:-.02em; font-size:clamp(56px,12vw,150px); text-shadow:0 3px 30px rgba(0,0,0,.8); cursor:pointer; display:inline-block;">v<span style="color:#E2A461;">[<span data-swapletters style="display:inline-block;">an</span>]</span>itas</div><div class="vv-printonly vv-ptitle" style="font-family:'Bricolage Grotesque',sans-serif; font-weight:600; line-height:.92; letter-spacing:-.02em; font-size:104px; text-shadow:0 3px 30px rgba(0,0,0,.8);">v<span style="color:#E2A461;">[an]</span>itas<br>v<span style="color:#E2A461;">[er]</span>itas</div>
         <div data-noprint style="margin-top:16px; font-family:'Space Grotesk',sans-serif; font-size:clamp(15px,1.6vw,18px); font-weight:500; letter-spacing:.02em; color:#F0ECE4; display:flex; align-items:center; gap:11px; text-shadow:0 1px 10px rgba(0,0,0,.9);"><span style="width:26px; height:2px; background:rgba(236,231,221,.5);"></span>hold to choose the truth</div>
-        <div style="margin-top:24px; max-width:560px; font-family:'Bricolage Grotesque',sans-serif; font-weight:400; font-size:clamp(17px,2.3vw,23px); line-height:1.4; color:#ECE7DD; text-shadow:0 1px 14px rgba(0,0,0,.9);">Bowed over a sink, a figure brings up something gold: treasure, or vomit. Memento mori for the age of slop.</div>
+        <div style="margin-top:24px; max-width:640px; font-family:'Bricolage Grotesque',sans-serif; font-weight:400; font-size:clamp(17px,2.3vw,23px); line-height:1.4; color:#ECE7DD; text-shadow:0 1px 14px rgba(0,0,0,.9);"><span class="vv-ph">Bowed over a sink,</span> <span class="vv-ph">a figure brings up something gold:</span> <span class="vv-ph">treasure, or vomit.</span><br><span class="vv-ph"><i data-gloss="memento" style="border-bottom:1px dotted rgba(236,231,221,.45);">Memento mori</i> for the age of slop.</span></div>
         <div style="margin-top:18px; font-size:11px; font-weight:520; letter-spacing:.16em; text-transform:uppercase; color:#E8E3D9; text-shadow:0 1px 8px rgba(0,0,0,.9);">Katherine Titterton</div>
       </div>
       <div data-noprint style="display:flex; justify-content:center;">
@@ -196,11 +200,11 @@
   <section data-screen-label="What it is" style="max-width:1080px; margin:0 auto; padding:clamp(80px,12vh,150px) clamp(22px,5vw,64px);">
     <div data-reveal>
       <h2 style="margin:0; font-family:'Bricolage Grotesque',sans-serif; font-weight:600; font-size:clamp(30px,4.4vw,52px); line-height:1.05; letter-spacing:-.025em; color:#F0ECE4;">it&rsquo;s a sink.</h2>
-      <div style="margin-top:16px; max-width:560px; font-family:'Space Grotesk',sans-serif; font-size:15px; line-height:1.6; color:#A8A298;">Above a stainless sink rises a self-portrait. In its bowl, real water over a screen: a GPU dreaming.</div>
+      <div style="margin-top:16px; max-width:560px; font-family:'Space Grotesk',sans-serif; font-size:15px; line-height:1.6; color:#A8A298;"><span class="vv-ph">Above a stainless sink rises a self-portrait.</span><br><span class="vv-ph">In its bowl, real water</span><br><span class="vv-ph">over a screen: a GPU dreaming.</span></div>
     </div>
 
     <div data-reveal data-zoom style="margin-top:clamp(40px,6vh,70px); position:relative;">
-      <!-- veritas, enlarged: the same water as the screen in the bowl below; the lines join their corners -->
+      <!-- the sink drawn to scale; veritas, the same water as the screen in the bowl, enlarged in the window under it -->
       <div data-diagramfit style="width:100%; max-width:950px; margin:0 auto; position:relative; z-index:1;">
         <div data-diagram style="position:relative; width:930px; height:512px; transform-origin:top left;">
 
@@ -228,12 +232,12 @@
 
           <div class="vv-vanitas" style="position:absolute; inset:0; transform:translateX(-140px);">
           <!-- print (the mirror), to scale -->
-          <div style="position:absolute; left:352px; top:26px; width:130px; height:156px; border:1px solid rgba(236,231,221,.42); overflow:hidden; background:#26292b; box-shadow:0 7px 22px rgba(0,0,0,.55);">
+          <div style="position:absolute; left:352px; top:26px; width:130px; height:156px; border:1px solid rgba(236,231,221,.42); overflow:hidden; background:#26292b; box-shadow:0 7px 22px rgba(0,0,0,.55);" data-lbgroup="portrait" data-lbitem="assets/self_portrait.webp" data-cap="v[an]itas &middot; the self-portrait &middot; 1984 &times; 2400 px &middot; printed 24 &times; 20 in" title="Full view" role="button" tabindex="0">
             <img src="assets/self_h.webp" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.85; object-position:50% 26%;">
             <div style="position:absolute; inset:0; background:linear-gradient(122deg, rgba(235,238,240,.5) 0%, rgba(150,154,157,.06) 32%, rgba(216,220,223,.3) 55%, rgba(70,74,77,.12) 100%);"></div>
             <div style="position:absolute; top:-26px; left:24px; width:28px; height:214px; background:rgba(255,255,255,.2); transform:rotate(18deg); filter:blur(4px);"></div>
           </div>
-          <div style="position:absolute; left:352px; top:10px; width:130px; text-align:center; font-family:'Space Grotesk',sans-serif; font-size:8px; font-weight:430; letter-spacing:.14em; text-transform:uppercase; color:#9A9387;">mirror, 24 &times; 20 in</div>
+          <div style="position:absolute; left:342px; top:3px; width:150px; text-align:center; font-family:'Space Grotesk',sans-serif; font-size:8px; line-height:1.35; font-weight:430; letter-spacing:.14em; text-transform:uppercase; color:#9A9387;">mirror, 24 &times; 20 in<br>1984 &times; 2400 px</div>
           <!-- post -->
           <div style="position:absolute; left:413px; top:182px; width:7px; height:32px; background:linear-gradient(90deg,#6f7478,#c6cacc,#65696d);"></div>
 
@@ -272,10 +276,9 @@
 </div>
       </div>
       <div style="height:clamp(28px,5vh,48px);"></div>
-      <div class="vv-verlabel" style="max-width:560px; margin:14px auto 8px; display:flex; align-items:baseline; gap:14px; position:relative; z-index:2;"><div style="font-family:'Bricolage Grotesque',sans-serif; font-weight:600; font-size:15px; color:#F0ECE4;"><span style="color:#8A8378;">2</span> &nbsp;v<span style="color:#E2A461;">[er]</span>itas</div><div style="font-family:'Space Grotesk',sans-serif; font-size:11px;"><a href="https://kat-titter.github.io/veritas/" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere;">kat-titter.github.io/veritas &#8599;</a></div></div>
-      <div data-zoombig style="margin:8px auto 0; max-width:560px; aspect-ratio:4/3; overflow:hidden; background:#000; border:1px solid rgba(236,231,221,.18); border-radius:6px; position:relative; z-index:1;"><img data-live="doc" src="assets/veritas_basin.webp" loading="lazy" alt="veritas running in a browser: its title, the basin with the water pouring from the tap to the drain, and the line of code naming the dream" style="width:100%;height:100%;object-fit:cover;"><iframe data-liveframe="doc" title="veritas, live" style="width:100%;height:100%;object-fit:cover;; border:0; display:none; background:#000;"></iframe><div data-promptline data-text="" aria-live="polite" style="position:absolute; left:0; right:0; bottom:0; padding:18px 16px 10px; text-align:left; font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-size:clamp(9px,1.6vw,13px); line-height:1.5; color:#E4DFD2; background:linear-gradient(0deg, rgba(3,3,4,.75), rgba(3,3,4,0)); pointer-events:none; z-index:2;"></div></div>
-      <div data-zoomx aria-hidden="true" style="position:absolute; left:0; top:0; font-family:'Space Grotesk',sans-serif; font-size:12px; color:#B4AEA4; pointer-events:none; z-index:2; white-space:nowrap;"></div>
-      <svg data-zoomlines aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; z-index:0;"><line data-zl="l" x1="0" y1="0" x2="0" y2="0" stroke="rgba(236,231,221,.4)" stroke-width="1" stroke-dasharray="3 4"></line><line data-zl="r" x1="0" y1="0" x2="0" y2="0" stroke="rgba(236,231,221,.4)" stroke-width="1" stroke-dasharray="3 4"></line></svg>
+      <div class="vv-verlabel" style="margin:14px 0 8px; display:flex; align-items:baseline; gap:14px; position:relative; z-index:2;"><div style="font-family:'Bricolage Grotesque',sans-serif; font-weight:600; font-size:15px; color:#F0ECE4;"><span style="color:#8A8378;">2</span> &nbsp;v<span style="color:#E2A461;">[er]</span>itas</div><div style="font-family:'Space Grotesk',sans-serif; font-size:11px;"><a href="https://kat-titter.github.io/veritas/" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere;">kat-titter.github.io/veritas &#8599;</a></div></div>
+      <div data-zoombig style="margin:8px 0 0; aspect-ratio:4/3; overflow:hidden; background:#000; border:1px solid rgba(236,231,221,.18); border-radius:6px; position:relative; z-index:1;"><img data-live="doc" src="assets/veritas_basin.webp" loading="lazy" alt="veritas running in a browser: its title, the basin with the water pouring from the tap to the drain, and the line of code naming the dream" style="width:100%;height:100%;object-fit:cover;"><iframe data-liveframe="doc" title="veritas, live" style="width:100%;height:100%;object-fit:cover;; border:0; display:none; background:#000;"></iframe></div><div data-promptline data-text="" aria-live="polite" style="margin-top:10px; font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-size:13px; line-height:1.5; color:#A8A298;"></div>
+      
     </div>
   </section>
 
@@ -285,9 +288,10 @@
     <div data-reveal class="vv-wall" style="margin-top:26px; display:grid; grid-template-columns:200px 1fr; gap:40px; align-items:start;">
       <div style="border-top:1px solid rgba(236,231,221,.3); padding-top:14px;"><div style="font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:700; color:#ECE7DD;">Katherine Titterton <span style="font-weight:400; color:#A8A298;">(b. 1995)</span></div><div style="font-family:'Space Grotesk',sans-serif; font-size:14px; line-height:1.4; color:#ECE7DD; margin-top:2px;"><i>v[an]itas v[er]itas</i>, 2026</div><div style="font-family:'Space Grotesk',sans-serif; font-size:12.5px; line-height:1.5; color:#A8A298; margin-top:3px;margin-top:8px;">Stainless steel sink, water, screen, camera, computer running live generative diffusion; dye-sublimation print on aluminium</div><div style="font-family:'Space Grotesk',sans-serif; font-size:12.5px; line-height:1.5; color:#A8A298; margin-top:3px;">Sink 39&frac12; &times; 30 &times; 25 in (100.3 &times; 76.2 &times; 63.5 cm); print 24 &times; 20 in (61 &times; 50.8 cm)</div><div style="font-family:'Space Grotesk',sans-serif; font-size:12.5px; line-height:1.5; color:#A8A298; margin-top:3px;">Unique</div><div style="font-family:'Space Grotesk',sans-serif; font-size:12.5px; line-height:1.5; color:#A8A298; margin-top:3px;">Courtesy of the artist</div></div>
       <div>
-        <div style="font-family:'Bricolage Grotesque',sans-serif; font-weight:520; font-size:clamp(24px,3.2vw,34px); line-height:1.2; letter-spacing:-.015em; color:#F0ECE4;">vanitas and veritas: one swap of letters apart. all the difference is <span style="color:#D2914F;">a choice.</span></div>
+        <div style="font-family:'Bricolage Grotesque',sans-serif; font-weight:520; font-size:clamp(24px,3.2vw,34px); line-height:1.2; letter-spacing:-.015em; color:#F0ECE4;"><span class="vv-ph">vanitas and veritas:</span> <span class="vv-ph">one swap of letters apart.</span><br><span class="vv-ph">all the difference is <span style="color:#D2914F;">a choice.</span></span></div>
         <div style="margin-top:26px; font-size:clamp(14px,1.6vw,16px); line-height:1.7; color:#C2BCB1; display:flex; flex-direction:column; gap:16px;">
-          <p style="margin:0;">Bowed over a sink, a figure brings up something gold: treasure, or vomit. Her print hangs as a mirror, so your face lands on hers. In the bowl, water is a machine dreaming live, every dream leaning toward eight pictures chosen by hand. Turn the handle, and the water stops: no water, no dream. Reach in, and it slips through your fingers. Elsewhere, AI drinks real water: training GPT-3 could evaporate <span data-gloss="thirst" style="border-bottom:1px dotted rgba(236,231,221,.45);">700,000 litres of fresh water</span> to cool it. Here the water is one small computer, and a handle turns it off.</p>
+          <p style="margin:0;">Bowed over a sink, a figure brings up something gold: treasure, or vomit. Her print hangs as a mirror, so your face lands on hers. In the bowl, water is a machine dreaming live, every dream leaning toward eight pictures chosen by hand. Turn the handle, and the water stops: no water, no dream. Reach in, and it slips through your fingers.</p>
+          <p style="margin:0;">Elsewhere, AI drinks real water: training GPT-3 could evaporate <span data-gloss="thirst" style="border-bottom:1px dotted rgba(236,231,221,.45);">700,000 litres of fresh water</span> to cool it. Here the water is one small computer, and a handle turns it off.</p>
           <p style="margin:0;">Dutch still lifes of the 1600s painted skulls, cut flowers and soap bubbles: <span data-gloss="homo" style="border-bottom:1px dotted rgba(236,231,221,.45);"><i>homo bulla</i></span>, man is a bubble. Here the bubble is AI, twice over. Together the swapped letters, <i>an</i> and <i>er</i>, spell <i><span data-gloss="aner" style="border-bottom:1px dotted rgba(236,231,221,.45);">an&#275;r</span></i>, Greek for man: a mortal. Asked to judge, <span data-gloss="pilate" style="border-bottom:1px dotted rgba(236,231,221,.45);">Pontius Pilate</span> washed his hands and asked, &ldquo;what is truth?&rdquo;: <i>quid est veritas</i>. This sink asks you to reach anyway.</p>
           <p style="margin:0; color:#8A8378;">Stand at the sink, and the water dreams you for as long as you stay. Nothing is kept.</p>
         </div>
@@ -298,8 +302,8 @@
   <!-- ============ LINEAGE ============ -->
   <section data-screen-label="Lineage" class="vv-lineage" style="max-width:980px; margin:0 auto; padding:0 clamp(22px,5vw,64px) clamp(80px,12vh,150px);">
     <div data-reveal style="font-family:'Space Grotesk',sans-serif; font-size:10px; font-weight:520; letter-spacing:.18em; text-transform:uppercase; color:#8A8378;">Lineage</div>
-    <div data-reveal style="margin-top:22px; font-family:'Bricolage Grotesque',sans-serif; font-weight:520; font-size:clamp(22px,2.8vw,30px); line-height:1.25; letter-spacing:-.015em; color:#F0ECE4; max-width:760px;">Dutch, 400 years old: still lifes that pile up symbols of how briefly anything lasts, then tell you to behave accordingly. <span style="color:#8A8378;">Same grammar, new objects.</span></div>
-    <div data-reveal class="vv-plates"><figure><div class="vv-plate"><img loading="lazy" src="assets/lin1_degheyn.webp" alt="Jacques de Gheyn II, Vanitas Still Life, 1603: a skull in a stone niche under a large soap bubble" data-lbgroup="lin" data-lbitem="assets/lin1_degheyn.webp" data-cap="Jacques de Gheyn II, Vanitas Still Life, 1603. The Met 1974.1"></div><figcaption><b>Jacques de Gheyn II</b><i>Vanitas Still Life</i>, 1603<br><a href="https://www.metmuseum.org/art/collection/search/436485" target="_blank" rel="noopener">The Met 1974.1&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin2_claesz.webp" alt="Pieter Claesz, Vanitas Still Life with the Spinario, 1628: a plaster Spinario, a skull, armour, books and a violin on a table" data-lbgroup="lin" data-lbitem="assets/lin2_claesz.webp" data-cap="Pieter Claesz, Vanitas Still Life with the Spinario, 1628. Rijksmuseum SK-A-3930"></div><figcaption><b>Pieter Claesz</b><i>Vanitas Still Life with the Spinario</i>, 1628<br><a href="https://www.rijksmuseum.nl/en/collection/SK-A-3930" target="_blank" rel="noopener">Rijksmuseum SK-A-3930&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin3_potter.webp" alt="Pieter Symonsz Potter, Vanitas Still Life, 1646: a skull, a globe, a songbook and a sealed document on a table" data-lbgroup="lin" data-lbitem="assets/lin3_potter.webp" data-cap="Pieter Symonsz Potter, Vanitas Still Life, 1646. Rijksmuseum SK-C-204"></div><figcaption><b>Pieter Symonsz Potter</b><i>Vanitas Still Life</i>, 1646<br><a href="https://www.rijksmuseum.nl/en/collection/SK-C-204" target="_blank" rel="noopener">Rijksmuseum SK-C-204&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin4_schoor.webp" alt="Aelbert Jansz van der Schoor, Vanitas Still Life, c.&nbsp;1660&ndash;65: skulls and bones heaped on a table by a candle and books" data-lbgroup="lin" data-lbitem="assets/lin4_schoor.webp" data-cap="Aelbert Jansz van der Schoor, Vanitas Still Life, c.&nbsp;1660&ndash;65. Rijksmuseum SK-A-1342"></div><figcaption><b>Aelbert Jansz van der Schoor</b><i>Vanitas Still Life</i>, c.&nbsp;1660&ndash;65<br><a href="https://www.rijksmuseum.nl/en/collection/SK-A-1342" target="_blank" rel="noopener">Rijksmuseum SK-A-1342&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin5_collier.webp" alt="Edwaert Collier, Vanitas Still Life, 1662: a globe, a violin, an open book, a print and jewels on a draped table" data-lbgroup="lin" data-lbitem="assets/lin5_collier.webp" data-cap="Edwaert Collier, Vanitas Still Life, 1662. The Met 71.19"></div><figcaption><b>Edwaert Collier</b><i>Vanitas Still Life</i>, 1662<br><a href="https://www.metmuseum.org/art/collection/search/435918" target="_blank" rel="noopener">The Met 71.19&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin6_oosterwijck.webp" alt="Maria van Oosterwijck, Vanitas Still Life, c.&nbsp;1675: flowers and a sunflower over a skull, oranges and a jewel box on a ledge" data-lbgroup="lin" data-lbitem="assets/lin6_oosterwijck.webp" data-cap="Maria van Oosterwijck, Vanitas Still Life, c.&nbsp;1675. Rijksmuseum SK-A-5104"></div><figcaption><b>Maria van Oosterwijck</b><i>Vanitas Still Life</i>, c.&nbsp;1675<br><a href="https://www.rijksmuseum.nl/en/collection/SK-A-5104" target="_blank" rel="noopener">Rijksmuseum SK-A-5104&nbsp;&#8599;</a></figcaption></figure></div>
+    <div data-reveal style="margin-top:22px; font-family:'Bricolage Grotesque',sans-serif; font-weight:520; font-size:clamp(22px,2.8vw,30px); line-height:1.25; letter-spacing:-.015em; color:#F0ECE4; max-width:800px;"><span class="vv-ph">Dutch, 400 years old:</span> <span class="vv-ph">still lifes that pile up symbols</span> <span class="vv-ph">of how briefly anything lasts,</span> <span class="vv-ph">then tell you to behave accordingly.</span><div style="margin-top:6px; color:#8A8378;">Same grammar, new objects.</div></div>
+    <div data-reveal class="vv-plates"><figure><div class="vv-plate"><img loading="lazy" src="assets/lin1_degheyn.webp" style="--at:50% 50%" tabindex="0" role="button" alt="Jacques de Gheyn II, Vanitas Still Life, 1603: a skull in a stone niche under a large soap bubble" data-lbgroup="lin" data-lbitem="assets/lin1_degheyn.webp" data-cap="Jacques de Gheyn II, Vanitas Still Life, 1603. The Met 1974.1"></div><figcaption><b>Jacques de Gheyn II</b><i>Vanitas Still Life</i>, 1603<br><a href="https://www.metmuseum.org/art/collection/search/436485" target="_blank" rel="noopener">The Met 1974.1&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin2_claesz.webp" style="--at:62% 50%" tabindex="0" role="button" alt="Pieter Claesz, Vanitas Still Life with the Spinario, 1628: a plaster Spinario, a skull, armour, books and a violin on a table" data-lbgroup="lin" data-lbitem="assets/lin2_claesz.webp" data-cap="Pieter Claesz, Vanitas Still Life with the Spinario, 1628. Rijksmuseum SK-A-3930"></div><figcaption><b>Pieter Claesz</b><i>Vanitas Still Life with the Spinario</i>, 1628<br><a href="https://www.rijksmuseum.nl/en/collection/SK-A-3930" target="_blank" rel="noopener">Rijksmuseum SK-A-3930&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin3_potter.webp" style="--at:50% 38%" tabindex="0" role="button" alt="Pieter Symonsz Potter, Vanitas Still Life, 1646: a skull, a globe, a songbook and a sealed document on a table" data-lbgroup="lin" data-lbitem="assets/lin3_potter.webp" data-cap="Pieter Symonsz Potter, Vanitas Still Life, 1646. Rijksmuseum SK-C-204"></div><figcaption><b>Pieter Symonsz Potter</b><i>Vanitas Still Life</i>, 1646<br><a href="https://www.rijksmuseum.nl/en/collection/SK-C-204" target="_blank" rel="noopener">Rijksmuseum SK-C-204&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin4_schoor.webp" style="--at:42% 50%" tabindex="0" role="button" alt="Aelbert Jansz van der Schoor, Vanitas Still Life, c.&nbsp;1660&ndash;65: skulls and bones heaped on a table by a candle and books" data-lbgroup="lin" data-lbitem="assets/lin4_schoor.webp" data-cap="Aelbert Jansz van der Schoor, Vanitas Still Life, c.&nbsp;1660&ndash;65. Rijksmuseum SK-A-1342"></div><figcaption><b>Aelbert Jansz van der Schoor</b><i>Vanitas Still Life</i>, c.&nbsp;1660&ndash;65<br><a href="https://www.rijksmuseum.nl/en/collection/SK-A-1342" target="_blank" rel="noopener">Rijksmuseum SK-A-1342&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin5_collier.webp" style="--at:50% 50%" tabindex="0" role="button" alt="Edwaert Collier, Vanitas Still Life, 1662: a globe, a violin, an open book, a print and jewels on a draped table" data-lbgroup="lin" data-lbitem="assets/lin5_collier.webp" data-cap="Edwaert Collier, Vanitas Still Life, 1662. The Met 71.19"></div><figcaption><b>Edwaert Collier</b><i>Vanitas Still Life</i>, 1662<br><a href="https://www.metmuseum.org/art/collection/search/435918" target="_blank" rel="noopener">The Met 71.19&nbsp;&#8599;</a></figcaption></figure><figure><div class="vv-plate"><img loading="lazy" src="assets/lin6_oosterwijck.webp" style="--at:40% 50%" tabindex="0" role="button" alt="Maria van Oosterwijck, Vanitas Still Life, c.&nbsp;1675: flowers and a sunflower over a skull, oranges and a jewel box on a ledge" data-lbgroup="lin" data-lbitem="assets/lin6_oosterwijck.webp" data-cap="Maria van Oosterwijck, Vanitas Still Life, c.&nbsp;1675. Rijksmuseum SK-A-5104"></div><figcaption><b>Maria van Oosterwijck</b><i>Vanitas Still Life</i>, c.&nbsp;1675<br><a href="https://www.rijksmuseum.nl/en/collection/SK-A-5104" target="_blank" rel="noopener">Rijksmuseum SK-A-5104&nbsp;&#8599;</a></figcaption></figure></div>
     <div data-reveal class="vv-wall" style="margin-top:34px; display:grid; grid-template-columns:1fr 1fr; gap:44px; align-items:start;">
       <div>
         <div style="font-family:'Space Grotesk',sans-serif; font-size:10px; font-weight:520; letter-spacing:.18em; text-transform:uppercase; color:#8A8378; margin-bottom:12px;">What it was saying</div>
@@ -339,7 +343,7 @@
         <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Sink</span><span style="color:#ECE7DD;">Stainless, 39&frac12; &times; 30 &times; 25 in</span></div>
         <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Screen</span><span style="color:#ECE7DD;">27 in, under a tray of real water</span></div>
         <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Camera</span><span style="color:#ECE7DD;">In the print; sees whoever stands there; never kept</span></div>
-        <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Compute</span><span style="color:#ECE7DD;">A Mac mini under the bowl, for the piece alone; where a venue cannot host a Mac, an iPad stands in: it shows veritas pouring stored dreams, with no live dreaming (a handle that pauses that pour is still to be built)</span></div>
+        <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Compute</span><span style="color:#ECE7DD; text-align:right; max-width:72%; text-wrap:pretty;">A Mac mini under the bowl, for the piece alone.<br>Where a venue cannot host a Mac, an iPad stands in: it shows veritas pouring stored dreams, with no live dreaming (a handle that pauses that pour is still to be built).</span></div>
         <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Install</span><span style="color:#ECE7DD;">One artist travels to set it up: about a day on site</span></div>
         <div style="display:flex; justify-content:space-between; padding:15px 22px; border-bottom:1px solid rgba(236,231,221,.07); font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Power</span><span style="color:#ECE7DD;">One outlet, auto-boot</span></div>
         <div style="display:flex; justify-content:space-between; padding:15px 22px; font-size:13px;"><span style="font-weight:430; letter-spacing:.1em; text-transform:uppercase; color:#8A8378;">Edition</span><span style="color:#ECE7DD;">Unique (1 / 1)</span></div>
@@ -506,7 +510,7 @@ class Component extends DCLogic {
       held = on;
       $('video').forEach((v) => { try { on ? v.pause() : v.play(); } catch (e) {} });
       $('[data-hold]').forEach((b) => { b.style.filter = on ? 'brightness(1.25)' : 'none'; });
-      $('[data-basinframe], [data-zoombig] > *').forEach((b) => drain(b, on));   // no water, no dream
+      $('[data-basinframe], [data-zoombig] > *, [data-promptline]').forEach((b) => drain(b, on));   // no water, no dream
       notes.forEach((n) => { n.style.color = on ? '#E2A461' : '#8A8378'; });
       if (rootEl) rootEl.style.filter = on ? 'saturate(0.55) brightness(0.9)' : '';
       if (hud) { hud.style.opacity = on ? '1' : '0'; hud.style.transform = 'translateX(-50%) translateY(' + (on ? '0' : '14px') + ')'; }
@@ -581,6 +585,7 @@ class Component extends DCLogic {
       ghost: '<b style="color:#F0ECE4">ghost touch</b> &nbsp;Touch one basin and the other shows it at once, felt at a distance. So with people: seeing someone touched lights up the watcher&rsquo;s own touch cortex, much as mirror neurons fire for an act both done and seen.<svg viewBox="0 0 250 48" width="250" height="48" style="display:block; margin-top:8px;" aria-hidden="true"><circle cx="62" cy="22" r="6" fill="none" stroke="#E4DFD2" stroke-width="1.5"/><circle cx="62" cy="22" r="12" fill="none" stroke="#E4DFD2" stroke-width="1" opacity=".45"/><path d="M78 22 H172" stroke="rgba(236,231,221,.55)" stroke-width="1.2" stroke-dasharray="1 4" stroke-linecap="round"/><circle cx="188" cy="22" r="6" fill="none" stroke="#E4DFD2" stroke-width="1.3" stroke-dasharray="2 2.4" opacity=".75"/><circle cx="188" cy="22" r="12" fill="none" stroke="#E4DFD2" stroke-width="1" stroke-dasharray="2 3" opacity=".35"/><text x="62" y="46" text-anchor="middle" style="font-family:Space Grotesk,sans-serif; font-size:10px; fill:#8A8378;">touch</text><text x="188" y="46" text-anchor="middle" style="font-family:Space Grotesk,sans-serif; font-size:10px; fill:#8A8378;">ghost, at once</text></svg><div style="margin-top:8px; font-size:11.5px;"><a href="https://doi.org/10.1016/S0896-6273(04)00156-4" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">Keysers et al. 2004, A touching sight, Neuron &#8599;</a></div>',
       pilate: '<b style="color:#F0ECE4">Pontius Pilate</b> &nbsp;Roman governor who tried Jesus. He washed his hands before the crowd to refuse the judgement, and asked &ldquo;what is truth?&rdquo;, in Latin <i>quid est veritas</i> (John 18:38).<div style="margin-top:8px; font-size:11.5px;"><a href="https://en.wikipedia.org/wiki/Pontius_Pilate" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">Pontius Pilate, Wikipedia &#8599;</a></div>',
       six: '<b style="color:#F0ECE4">666</b> &nbsp;Number of the beast (Revelation 13:18), long read as the mark of worldly power and its end. In a price it is a memento mori: the sum is vanity too.<div style="margin-top:8px; font-size:11.5px;"><a href="https://en.wikipedia.org/wiki/Number_of_the_beast" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">Number of the beast, Wikipedia &#8599;</a></div>',
+      memento: '<b style="color:#F0ECE4">memento mori</b> &nbsp;Latin: &ldquo;remember that you must die.&rdquo;<div style="margin-top:8px; font-size:11.5px;"><a href="https://en.wikipedia.org/wiki/Memento_mori" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">Memento mori, Wikipedia &#8599;</a></div>',
       homo: '<b style="color:#F0ECE4">homo bulla</b> &nbsp;&ldquo;man is a bubble,&rdquo; from Varro, via Erasmus. Shiny, inflated, then not there.<div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11.5px;"><a href="https://en.wikipedia.org/wiki/Vanitas" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">Vanitas and the bubble, Wikipedia &#8599;</a></div>',
       sref: '<b style="color:#F0ECE4">style reference</b> &nbsp;Midjourney setting that points at a picture; new pictures borrow its look, not its subject.<div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11.5px;"><a href="https://docs.midjourney.com/hc/en-us/articles/32180011136653-Style-Reference" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">Style Reference, Midjourney docs &#8599;</a></div>',
       grammar: '<b style="color:#F0ECE4">grammar</b> &nbsp;Fixed pattern filled from word lists: three subjects, a mood, sometimes a light. No language model writes it.<div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:4px 12px; font-size:11.5px;"><a href="https://github.com/kat-titter/vanitas-veritas/blob/main/code/sink.py" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px;">grammar in sink.py &#8599;</a></div>',
@@ -631,37 +636,38 @@ class Component extends DCLogic {
   }
 
   initLightbox() {
-    const lb = document.querySelector('[data-lb]');
-    if (!lb) return;
-    const img = lb.querySelector('[data-lb-img]');
-    const cap = lb.querySelector('[data-lb-cap]');
+    // one listener on the document, not one per picture: the page's renderer rebuilds nodes after load, and a listener on an old node is lost
+    const q = (k) => document.querySelector(k);
     let group = [], idx = 0;
+    const lb = () => q('[data-lb]');
     const render = () => {
-      const el = group[idx];
-      if (!el) return;
-      img.src = el.getAttribute('data-lbitem');
-      cap.innerHTML = el.getAttribute('data-cap') || '';
+      const l = lb(), el = group[idx]; if (!l || !el) return;
+      l.querySelector('[data-lb-img]').src = el.getAttribute('data-lbitem');
+      l.querySelector('[data-lb-cap]').innerHTML = el.getAttribute('data-cap') || '';
+      l.querySelectorAll('[data-lb-prev], [data-lb-next]').forEach((b) => { b.style.display = group.length > 1 ? '' : 'none'; });   // one picture: no arrows
     };
-    const open = (g, i) => { group = g; idx = i; lb.style.display = 'flex'; document.body.style.overflow = 'hidden'; render(); };
-    const close = () => { lb.style.display = 'none'; document.body.style.overflow = ''; };
-    const step = (d) => { if (!group.length) return; idx = (idx + d + group.length) % group.length; render(); };
-    document.querySelectorAll('[data-lbitem]').forEach((el) => {
-      el.style.cursor = 'zoom-in';
-      el.addEventListener('click', () => {
-        const grp = el.getAttribute('data-lbgroup');
-        const arr = Array.from(document.querySelectorAll('[data-lbgroup="' + grp + '"]'));
-        open(arr, Math.max(0, arr.indexOf(el)));
-      });
+    const isOpen = () => { const l = lb(); return l && l.style.display === 'flex'; };
+    const open = (el) => {
+      const grp = el.getAttribute('data-lbgroup');
+      group = grp ? Array.from(document.querySelectorAll('[data-lbgroup="' + grp + '"][data-lbitem]')) : [el];
+      idx = Math.max(0, group.indexOf(el)); lb().style.display = 'flex'; document.body.style.overflow = 'hidden'; render();
+    };
+    const close = () => { const l = lb(); if (l) l.style.display = 'none'; document.body.style.overflow = ''; };
+    const step = (d) => { if (group.length < 2) return; idx = (idx + d + group.length) % group.length; render(); };
+    document.addEventListener('click', (e) => {
+      const l = lb(); if (!l) return;
+      if (isOpen()) {
+        if (e.target.closest('[data-lb-prev]')) { step(-1); return; }
+        if (e.target.closest('[data-lb-next]')) { step(1); return; }
+        if (e.target.closest('[data-lb-close]') || e.target === l || e.target.matches('[data-lb-img]')) close();
+        return;
+      }
+      const el = e.target.closest('[data-lbitem]'); if (el) { e.preventDefault(); open(el); }
     });
-    lb.querySelector('[data-lb-close]').addEventListener('click', close);
-    lb.querySelector('[data-lb-prev]').addEventListener('click', (e) => { e.stopPropagation(); step(-1); });
-    lb.querySelector('[data-lb-next]').addEventListener('click', (e) => { e.stopPropagation(); step(1); });
-    lb.addEventListener('click', (e) => { if (e.target === lb || e.target === img) close(); });
-    window.addEventListener('keydown', (e) => {
-      if (lb.style.display === 'none' || lb.style.display === '') return;
-      if (e.key === 'Escape') close();
-      else if (e.key === 'ArrowLeft') step(-1);
-      else if (e.key === 'ArrowRight') step(1);
+    document.addEventListener('keydown', (e) => {
+      if (isOpen()) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); return; }
+      const el = e.target.closest && e.target.closest('[data-lbitem]');
+      if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(el); }
     });
   }
 
@@ -698,29 +704,11 @@ class Component extends DCLogic {
 })();
 </script>
 <script>
-(() => {
-  const draw = () => {                               // looked up each time: the page renders its sections after load
-    const q = (k) => document.querySelector(k), box = q('[data-zoom]'), big = q('[data-zoombig]'), svg = q('[data-zoomlines]');
-    const tl = q('[data-corner="tl"]'), tr = q('[data-corner="tr"]');
-    if (!box || !big || !svg || !tl || !tr) return;
-    const b = box.getBoundingClientRect(), g = big.getBoundingClientRect(), at = (el) => { const r = el.getBoundingClientRect(); return [r.left - b.left, r.top - b.top]; };
-    const bl = q('[data-corner="bl"]'), br = q('[data-corner="br"]'), below = bl && g.top - b.top > at(bl)[1];   // the window under the drawing: top corners to the screen's bottom corners
-    const BL = below ? [g.left - b.left, g.top - b.top] : [g.left - b.left, g.bottom - b.top], BR = below ? [g.right - b.left, g.top - b.top] : [g.right - b.left, g.bottom - b.top];
-    const sL = below ? at(bl) : at(tl), sR = below ? at(br) : at(tr);
-    [['l', BL, sL], ['r', BR, sR]].forEach(([k, p, r]) => { const ln = svg.querySelector('[data-zl="' + k + '"]');
-      if (ln) { ln.setAttribute('x1', p[0]); ln.setAttribute('y1', p[1]); ln.setAttribute('x2', r[0]); ln.setAttribute('y2', r[1]); ln.style.display = below && k === 'l' ? 'none' : ''; } });   // below: the left line would cross the sink
-    const zx = q('[data-zoomx]'), a = at(tl), c = at(tr), w = Math.hypot(c[0] - a[0], c[1] - a[1]);   // the screen's top edge in the drawing
-    if (zx && w > 4) { zx.textContent = '\u00d7 ' + (g.width / w).toFixed(1); zx.style.left = ((BR[0] + sR[0])/2 + 10) + 'px'; zx.style.top = ((BR[1] + sR[1])/2 - 8) + 'px'; }
-  };
-  addEventListener('resize', draw); setInterval(draw, 500); draw();
-})();
-</script>
-<script>
 // the prompt in veritas: what the spring is dreaming now when it answers, the recorded prompts otherwise (an attribute, so the page's renderer is never disturbed)
 (() => {
   const caps = ["water = dream(\"vanitas [skull, smoke from a snuffed candle, soap bubble], scattering into dust\")", "water = dream(\"vanitas [flower, skull, hands under running water], half erased\")", "water = dream(\"vanitas [a moth, daisy, soap bubble], reflected in glass\")", "water = dream(\"vanitas [a face, eyes closed, soap bubble, flower in bloom], blooming\")", "water = dream(\"vanitas [flower in bloom, skull, peony], scattering into dust\")", "water = dream(\"vanitas [soap bubble, flower, hands under running water], reflected in glass\")", "water = dream(\"vanitas [a face, eyes closed, flower, skull], about to burst\")", "water = dream(\"vanitas [a face in profile, skull, an hourglass], melting slowly\")"];
   let k = 0, base = null;
-  const set = (t) => document.querySelectorAll('[data-promptline]').forEach((el) => {   // two lines at most, each sized to fit (a mono glyph is about 0.6 em)
+  const set = (t) => document.querySelectorAll('[data-promptline]').forEach((el) => {   // each line shrinks to fit, down to 8 px; past that it wraps (a mono glyph is about 0.6 em)
     el.setAttribute('data-text', t); const n = Math.max(...t.split('\n').map((l) => l.length)), w = el.clientWidth - 32;
     if (w > 0) el.style.fontSize = Math.max(8, Math.min(13, w/(n*0.6))) + 'px'; });
   const tick = async () => {
