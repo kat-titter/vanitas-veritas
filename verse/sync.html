@@ -56,13 +56,13 @@ const SMALL = Math.min(innerWidth, innerHeight) < 600 || matchMedia('(pointer: c
 const SIM = 256, PI_N = SMALL ? 24 : 36, BX = 0.46, BY = 0.345;   // the basin: a rectangle, 4:3 like the dreams
 // the water's body: thick and slow by default, stiff at rest and flowing under a hard push, so a stroke pulls one long ribbon, never a curl; ?goo=0 is the old, quick water.
 // ?goo=0..1 blends the two; each knob also takes its own param: visc (pull toward neighbours, 1/s), thick (how much shear stiffens it; below 0 it thins, like ketchup), ease (s for the hand's push to arrive),
-// yield (hand speed, basin widths/s, past which the water resists), diss (momentum lost, 1/s), conf (eddies kept alive), lock (how fast a held palm grips, 1/s)
+// diss (momentum lost, 1/s), conf (eddies kept alive), lock (how fast a held palm grips, 1/s)
 const GOO = Math.max(0, Math.min(1, +(params.get('goo') ?? 1) || 0));
 const knob = (k, quick, goo, lo = 0) => params.has(k) ? Math.max(lo, +params.get(k) || 0) : quick + (goo - quick)*GOO;
 // the tap pours light, not water (the piece runs on electricity): a bulb at the tap is lit while it runs; turned off, the dream freezes, the light leaves the basin
 // slowly to black and what is left drains. ?light=0: the old tap, no bulb, the dream keeps re-forming
 const LIGHT = params.get('light') !== '0';
-const VISC = knob('visc', 0, 14), THICK = knob('thick', 0, -0.3, -1), EASE = knob('ease', 0, 0.15), YIELD = knob('yield', 0, 0), DISS = knob('diss', 0.35, 0.7), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 12);   // the default: ketchup, stiff at rest, a hard push flows in one long ribbon (picked from a grid of honey, oobleck, ketchup)
+const VISC = knob('visc', 0, 14), THICK = knob('thick', 0, -0.3, -1), EASE = knob('ease', 0, 0.15), DISS = knob('diss', 0.35, 0.7), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 12);   // the default: ketchup, stiff at rest, a hard push flows in one long ribbon (picked from a grid of honey, oobleck, ketchup)
 let DYE = 1024, BIG = false;                       // the water's own resolution, set from the basin's size on screen
 const TAP = [0.5, 0.5 + 0.27];
 
@@ -243,7 +243,7 @@ void main(){
 display: `
 uniform sampler2D uDye;
 uniform vec2 uCenter, uRes, uCursor, uTapQ;
-uniform float uS, uTime, uCursorOn, uHold, uGrip, uWater, uPlug, uDrip, uGlass, uLight, uLamp, uBulb, uLightR;
+uniform float uS, uTime, uCursorOn, uHold, uGrip, uWater, uPlug, uDrip, uGlass, uLight, uLamp, uBulb, uLightR; uniform vec2 uBulbG;
 uniform vec4 uRQ[4]; uniform float uRN;          // other hands: where (basin units), grip, and 1 if the hand is at the sink
 uniform vec4 uBub[16]; uniform float uBs[16];       // uBs: each bubble's own seed, for its wobble and the way it tears                              // soap bubbles on the water: centre, radius, how present (they swell slowly, then pop)
 const vec3 BONE = vec3(0.95,0.91,0.82);
@@ -337,12 +337,12 @@ void main(){
 }
     b *= max(uLight, smoothstep(uLightR, uLightR - 0.12, length(q - uTapQ)));                                                                      // the light off: the basin goes dark, slowly
     // the bulb at the tap: what pours is light. Lit, a warm globe and its halo on the steel; off, a dim glass shell and the filament's last glow
-    { vec2 bq = q-uTapQ-vec2(0., 0.040); float br = length(bq*vec2(1., 0.88));     // a pear of glass, its screw base toward the wall
-      float globe = smoothstep(0.0145+aa, 0.0145-aa, br), shell = exp(-pow((br-0.0145)/0.0013, 2.));
+    { vec2 bq = q-uTapQ-vec2(0., uBulbG.x); float br = length(bq*vec2(1., 0.88));     // a pear of glass, its screw base toward the wall
+      float globe = smoothstep(uBulbG.y+aa, uBulbG.y-aa, br), shell = exp(-pow((br-uBulbG.y)/0.0013, 2.));
       vec2 sq = bq-vec2(0., 0.021); float screw = smoothstep(aa, -aa, max(abs(sq.x)-0.0062, abs(sq.y)-0.0060));
       b = mix(b, vec3(0.16,0.16,0.17)*(0.7+0.3*sin(sq.y*1600.))*(0.6+0.4*smoothstep(0.006,-0.006,sq.x)), screw*uBulb);
       vec3 warm = vec3(1.0, 0.86, 0.66);
-      b = mix(b, warm*(0.02 + 1.1*uLamp)*(1. - 0.35*br/0.0145), globe*uBulb);
+      b = mix(b, warm*(0.02 + 1.1*uLamp)*(1. - 0.35*br/uBulbG.y), globe*uBulb);
       b += (warm*uLamp*(0.22*exp(-br*br/0.0007) + 0.06*exp(-br*br/0.006)) + BONE*0.05*shell*(1.-uLamp))*uBulb;
       b += warm*0.9*uLamp*exp(-pow(length(bq*vec2(1., 2.6))/0.003, 2.))*uBulb; }       // the filament
     b = mix(b, b/(b + max(TONE_K, 1e-3))*(1. + TONE_K), TONE_ON);                 // tone: the light rolls off and the shade opens up, so the fresh pour is no bright wedge (k 0: as before)
@@ -406,8 +406,17 @@ function draw(t){
 
 // ---- the spring: whatever it dreamed last, and whether it is still dreaming
 const live = { A:frameTex(), B:frameTex(), mix:1, every:2, seq:null, lastNew:-1e9, have:false, prompt:'', tap:true };
-let dark = false, lamp = 1, lightAmt = 1, lightR = 9, refill = 0;            // dark: the bulb switched off here (on the web, a click on it); lamp: the bulb's glow; lightAmt: the light left in the basin; lightR: the lit circle spreading from the bulb when it comes back; refill: the pour from the bulb after it does
+let dark = false, lamp = 1, lightAmt = 1, lightR = 9, refill = 0, pull = 0;            // dark: the bulb switched off here (on the web, a click on it); lamp: the bulb's glow; lightAmt: the light left in the basin; lightR: the lit circle spreading from the bulb when it comes back; refill: the pour from the bulb after it does; pull: the drain's spiral while it is off
 const lightsOff = () => LIGHT && (dark || !live.tap);
+const BULB = { dy:0.040, r:0.0145 };                 // the bulb above the tap, in basin units: drawn there, and a touch within 1.8 r switches it
+// the light, one step: off, the bulb dims like a filament, the basin's light leaves (tau 5 s), the drain pulls in a spiral; on, the light and the pour come back from the bulb
+function lightStep(dt){
+  const off = lightsOff();
+  lamp += ((off ? 0 : 1) - lamp)*(1 - Math.exp(-dt/(off ? 0.35 : 0.08)));
+  pull += ((off ? 1 : 0) - pull)*(1 - Math.exp(-dt/(off ? 5 : 0.8)));
+  if (off) { lightAmt *= Math.exp(-dt/5); lightR = 0; refill = 0; }
+  else if (LIGHT) { if (lightR === 0) refill = 1; lightR += dt*0.16; if (lightR > 1.1) lightAmt = 1; refill *= Math.exp(-dt/7); }
+}
 const STALE = () => Math.max(20, 8*live.every)*1000;
 function upload(im){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -560,7 +569,7 @@ function reach(on){
   send(true);
 }
 canvas.addEventListener('pointermove', moveTo);
-const onBulb = () => LIGHT && Math.hypot(hand.u - TAP[0], hand.v - TAP[1] - 0.045) < 0.026;   // the bulb is a switch: here, it only darkens this basin
+const onBulb = () => LIGHT && Math.hypot(hand.u - TAP[0], hand.v - TAP[1] - BULB.dy) < 1.8*BULB.r;   // the bulb is a switch: here, it only darkens this basin
 canvas.addEventListener('pointerdown', (ev) => { moveTo(ev); if (onBulb()) { dark = !dark; return; } popAt(hand.u, hand.v); try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} reach(true); });
 canvas.addEventListener('pointerup', (ev) => { reach(false); if (ev.pointerType !== 'mouse') hand.on = false; });
 canvas.addEventListener('pointercancel', () => { reach(false); hand.on = false; });
@@ -579,14 +588,12 @@ addEventListener('blur', () => { reach(false); if (lever) tap(true); if (plug) {
 const Q0 = 0.005, H = 1/SIM;                         // a slow pour: the water moves just enough to notice up close
 function step(dt){
   const now = performance.now(), fresh = !lightsOff() && live.tap && live.have && (IMG || now-live.lastNew < STALE());
-  water += ((fresh ? 1 : 0)-water)*(1-Math.exp(-dt/(fresh ? 1.6 : LIGHT ? 2 : 10)));   // the light off: the pour stops with it   // off: the pour slows over about ten seconds
+  water += ((fresh ? 1 : 0)-water)*(1-Math.exp(-dt/(fresh ? 1.6 : lightsOff() ? 2 : 10)));   // off: the pour slows over about ten seconds; switched off at the bulb, in two
   if (fresh && !lastWaterOn) flood = 1;              // it floods back
   lastWaterOn = fresh;
-  left = water > 0.5 ? 1 : left*Math.exp(-dt/(LIGHT ? 14 : 45));   // with the light off, it drains in about half a minute
-  lamp += ((lightsOff() ? 0 : 1) - lamp)*(1 - Math.exp(-dt/(lightsOff() ? 0.35 : 0.08)));   // a filament: on at once, off with a short glow
-  if (lightsOff()) { lightAmt *= Math.exp(-dt/5); lightR = 0; refill = 0; }   // the basin's light leaves slowly
-  else if (LIGHT) { if (lightR === 0) refill = 1; lightR += dt*0.16; if (lightR > 1.1) lightAmt = 1; refill *= Math.exp(-dt/7); }   // it comes back from the bulb, spreading with the pour
-  const sink = LIGHT ? 1 - lightAmt : 0;                // the light off: the drain pulls what is left down, in a spiral     // the water off: what is left runs out, slowly
+  left = water > 0.5 ? 1 : left*Math.exp(-dt/(lightsOff() ? 14 : 45));   // the water off: what is left runs out, slowly (the light off: in about half a minute)
+  lightStep(dt);
+  const sink = LIGHT ? pull : 0;                        // the light off: the drain pulls what is left down, in a spiral
   drainAmt = (1 - water)*left;                         // no water: what is left swirls down the drain, then the basin is black
   if (water < 0.2 && now-dripAt > 3600 + 2400*Math.sin(simTime)) { dripAt = now; drip = 0; }
   drip += dt;
@@ -601,13 +608,12 @@ function step(dt){
   u = use(P.force); bind(u.uVel, vel.read.tex); bind(u.uCurl, curl.tex);
   gl.uniform1f(u.uH, H); gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uConf, CONF); gl.uniform1f(u.uTime, simTime);
   gl.uniform1f(u.uSwirl, 0.0006*(0.4 + 0.6*Math.max(water, left))*(1 + 0.8*gulp + 5*drainAmt + 5*sink)*(plug ? 0.3 : 1)); gl.uniform1f(u.uStream, 0.15*water*(1 + flood));
-  // the hand into the water: a fast stroke meets stiff water (stiff = 1/(1+(speed/yield)^2)), which takes the push slowly and swallows part of it; a slow hand drags it along
+  // the hand into the water: its push arrives over `ease` seconds and a held palm follows the hand's eased speed, so the water lags and stretches; a still hand stops pushing
   const still = EASE > 0 && now - hand.t > 80, hvx = still ? 0 : hand.vx, hvy = still ? 0 : hand.vy;
-  const give = YIELD > 0 ? 1/(1 + (Math.hypot(hvx, hvy)/YIELD)**2) : 1;
   goo.px += stir.vx; goo.py += stir.vy;
-  const take = EASE > 0 ? 1 - Math.exp(-dt*(0.2 + 0.8*give)/EASE) : 1;
-  const sx = goo.px*take, sy = goo.py*take; goo.px = (goo.px - sx)*Math.exp(-dt*1.5*(1 - give)); goo.py = (goo.py - sy)*Math.exp(-dt*1.5*(1 - give));
-  const ek = EASE > 0 ? 1 - Math.exp(-dt/EASE) : 1; goo.gx += (hvx*give - goo.gx)*ek; goo.gy += (hvy*give - goo.gy)*ek;
+  const ek = EASE > 0 ? 1 - Math.exp(-dt/EASE) : 1;
+  const sx = goo.px*ek, sy = goo.py*ek; goo.px -= sx; goo.py -= sy;
+  goo.gx += (hvx - goo.gx)*ek; goo.gy += (hvy - goo.gy)*ek;
   gl.uniform1f(u.uVisc, VISC); gl.uniform1f(u.uThick, THICK); gl.uniform1f(u.uLock, LOCK);
   gl.uniform2f(u.uStirPos, stir.x, stir.y); gl.uniform2f(u.uStirVel, sx, sy); gl.uniform2f(u.uTap, tap[0], tap[1]);
   gl.uniform4f(u.uGrab, hand.u, hand.v, grip, 0.06); gl.uniform2f(u.uGrabVel, goo.gx, goo.gy);
@@ -672,7 +678,7 @@ function render(){
   gl.uniform2f(u.uCenter, view.cx*d, (view.h-view.cy)*d); gl.uniform2f(u.uRes, pw, ph); gl.uniform1f(u.uS, view.S*d);
   gl.uniform2f(u.uCursor, hand.x*d, (view.h-hand.y)*d); gl.uniform1f(u.uCursorOn, hand.on ? 1 : 0);
   gl.uniform2f(u.uTapQ, TAP[0]-0.5, TAP[1]-0.5); gl.uniform1f(u.uTime, simTime);
-  gl.uniform1f(u.uGlass, GLASS); gl.uniform1f(u.uHold, holdAmt); gl.uniform1f(u.uGrip, grip); gl.uniform1f(u.uWater, water); gl.uniform1f(u.uLight, LIGHT ? lightAmt : 1); gl.uniform1f(u.uLightR, LIGHT ? lightR : 9); gl.uniform1f(u.uLamp, lamp); gl.uniform1f(u.uBulb, LIGHT ? 1 : 0); gl.uniform1f(u.uPlug, plugAmt); gl.uniform1f(u.uDrip, drip);
+  gl.uniform1f(u.uGlass, GLASS); gl.uniform1f(u.uHold, holdAmt); gl.uniform1f(u.uGrip, grip); gl.uniform1f(u.uWater, water); gl.uniform1f(u.uLight, LIGHT ? lightAmt : 1); gl.uniform1f(u.uLightR, LIGHT ? lightR : 9); gl.uniform2f(u.uBulbG, BULB.dy, BULB.r); gl.uniform1f(u.uLamp, lamp); gl.uniform1f(u.uBulb, LIGHT ? 1 : 0); gl.uniform1f(u.uPlug, plugAmt); gl.uniform1f(u.uDrip, drip);
   gl.uniform4fv(u['uRQ[0]'], RQ); gl.uniform1f(u.uRN, rn);
   draw(null);
 }
