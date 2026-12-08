@@ -286,7 +286,7 @@ void main(){
     vec3 glow = vec3(0.);
     for (int k = 0; k < 8; k++) { float a = float(k)*0.7854+0.3; glow += texture(uDye, p+0.034*vec2(cos(a),sin(a))).rgb; }
     float lit = 1., seam = 1., glass = 0.;
-    float bowl = mix(0.32,1.,smoothstep(0.,-0.07,sd))*(1.+0.12*dot(q/B, normalize(vec2(-0.6,0.8))));   // the water lies below the steel: its edge falls into shadow
+    float bowl = mix(mix(0.32, 0.6, TONE_ON),1.,smoothstep(0.,-0.07,sd))*(1.+0.12*dot(q/B, normalize(vec2(-0.6,0.8))));   // the water lies below the steel: its edge falls into shadow
     vec3 b = vec3(0.0012,0.0013,0.0016) + c*lit*seam*bowl + BONE*glass*(0.006+0.05*lum(c)) + glow/8.*0.04*lit*L;
     b += BONE*0.10*caustic(ql*7. + 23., uTime*0.22)*(0.25 + lum(c))*smoothstep(0.,-0.05,sd)*L;   // light through moving water
     b *= 1. - 0.38*min(men, 1.)*L;                                                    // the bubbles live in the water: shadowed where it curves, lit only where the dream is
@@ -315,12 +315,13 @@ void main(){
       vec3 brass = vec3(0.55,0.40,0.22)*(0.55+0.45*dot(normalize(vec3(q, 0.04)), normalize(vec3(-0.5,0.6,0.6))));
       b = mix(b, brass*0.8, disc*uPlug);
 }
+    b = mix(b, b/(b + max(TONE_K, 1e-3))*(1. + TONE_K), TONE_ON);                 // tone: the light rolls off and the shade opens up, so the fresh pour is no bright wedge (k 0: as before)
     col = mix(col, b, smoothstep(0.002, -0.006, sd));
   }
   // rim: one quiet hairline, catching the light on the upper left
   float sd2 = sdBox(q);
   vec2 sc = gl_FragCoord.xy/uRes-0.5;
-  col *= 1.-0.75*dot(sc,sc);
+  col *= 1.-mix(0.75, 0.4, TONE_ON)*dot(sc,sc);              // a gentler fall-off to the corners with the tone on
   float lip = smoothstep(aa, 0., sd2 - 0.009)*smoothstep(-aa, 0., sd2);                 // the sink's steel lip, a few pixels wide
   float sheen = 0.35 + 0.65*max(0., dot(normalize(q/B+1e-4), normalize(vec2(-0.6,0.8))));
   vec3 steel = vec3(0.10,0.105,0.11)*(0.7 + 0.6*sheen) + BONE*0.10*sheen*smoothstep(0.009, 0.0, abs(sd2 - 0.0012)/0.0012*0.009);
@@ -330,7 +331,8 @@ void main(){
 };
 
 function program(name){
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  const TONE = Math.max(0, +(new URLSearchParams(location.search).get('tone') ?? 0.8) || 0);   // ?tone=0: the old, harder light
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src.replace(/TONE_K/g, TONE.toFixed(3)).replace(/TONE_ON/g, TONE > 0 ? '1.' : '0.')); gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(name+': '+gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, COMMON+FS[name]));
