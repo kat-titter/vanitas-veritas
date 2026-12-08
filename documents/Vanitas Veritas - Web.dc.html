@@ -131,7 +131,7 @@
   [data-reveal] { opacity:1 !important; transform:none !important; }
   section { break-before:page; max-width:none !important; margin:0 !important; padding:0 !important; border-top:0 !important; background:none !important; string-set:sheet attr(data-screen-label); }
   section[data-screen-label="Hero"] { page:cover; break-before:auto; height:1056px !important; min-height:0 !important; }
-  iframe, .vv-stick, .vv-link, .vv-code, [data-noprint] { display:none !important; }
+  iframe, video, .vv-stick, .vv-link, .vv-code, [data-noprint] { display:none !important; }
   [data-live] { display:block !important; }
   .vv-printonly { display:block !important; }
   .vv-loopwrap { display:block !important; margin-top:14px !important; }
@@ -203,26 +203,26 @@
       <div style="margin-top:16px; max-width:560px; font-family:'Space Grotesk',sans-serif; font-size:15px; line-height:1.6; color:#A8A298;"><span class="vv-ph">Above a stainless sink rises a self-portrait.</span><br><span class="vv-ph">In its bowl, real water</span><br><span class="vv-ph">over a screen: a GPU dreaming.</span></div>
     </div>
 
-    <div data-reveal data-zoom style="margin-top:clamp(40px,6vh,70px); position:relative;">
+    <div data-reveal style="margin-top:clamp(40px,6vh,70px); position:relative;">
       <!-- the sink drawn to scale; veritas, the same water as the screen in the bowl, enlarged in the window under it -->
       <div data-diagramfit style="width:100%; max-width:950px; margin:0 auto; position:relative; z-index:1;">
         <div data-diagram style="position:relative; width:930px; height:512px; transform-origin:top left;">
 
           <!-- the picture's matrix3d maps its 160 x 120 box onto the bowl's inner edge in sink_top_cut.png (photo px x 0.264): TL 53.9,85  TR 208,85  BR 216.2,174  BL 48.8,174 -->
-          <!-- top-down view (2 · veritas): veritas on a screen under real water in the floor of the bowl, centred on the drain, in the photo's perspective -->
-          <div style="position:absolute; left:495px; top:60px; width:264px; height:264px; transform:scale(1.1); transform-origin:50% 0;">
+          <!-- top-down view (2 · veritas): veritas on a screen under real water in the floor of the bowl, centred on the drain, in the photo's perspective; its feet on the front view's floor line (y 468) -->
+          <div style="position:absolute; left:495px; top:185px; width:264px; height:264px; transform:scale(1.1); transform-origin:50% 0;">
             <div style="position:absolute; inset:0; background:linear-gradient(180deg, #a6a6a6 40%, #bababa 44%, #d4d4d4 48%, #dedede 56%, #dbdbdb 66%, #cfcfcf 71%); clip-path:polygon(15% 32.2%, 85% 32.2%, 89% 70%, 85.6% 71.1%, 14.6% 71.1%, 11.2% 70%);"></div>
             <div style="position:absolute; inset:0; background:#d9d9d9; clip-path:polygon(32% 4.8%, 69.8% 4.8%, 64% 9.6%, 38% 9.6%);"></div>
             <img src="assets/sink_top_cut.png" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain;">
-            <div style="position:absolute; left:0; top:0; width:160px; height:120px; transform-origin:0 0; transform:matrix3d(0.963125,0,0,0, -0.074808,0.626467,0,-0.00066208, 0,0,1,0, 53.9,85.0,0,1); border-radius:3px; overflow:hidden; background:#000; box-shadow:0 0 0 2px rgba(14,14,16,.95), 0 0 0 3.5px rgba(236,238,240,.4);"><i data-corner="tl" style="position:absolute; left:0; top:0; width:0; height:0;"></i><i data-corner="tr" style="position:absolute; right:0; top:0; width:0; height:0;"></i><i data-corner="br" style="position:absolute; right:0; bottom:0; width:0; height:0;"></i><i data-corner="bl" style="position:absolute; left:0; bottom:0; width:0; height:0;"></i>
-              <img data-basinframe data-live="doc&amp;solo" src="assets/veritas_basin.webp" alt="veritas, recorded as it runs" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;"><iframe data-liveframe="doc&amp;solo" data-basinframe title="veritas, live" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;; border:0; display:none; background:#000;"></iframe>
+            <div style="position:absolute; left:0; top:0; width:160px; height:120px; transform-origin:0 0; transform:matrix3d(0.963125,0,0,0, -0.074808,0.626467,0,-0.00066208, 0,0,1,0, 53.9,85.0,0,1); border-radius:3px; overflow:hidden; background:#000; box-shadow:0 0 0 2px rgba(14,14,16,.95), 0 0 0 3.5px rgba(236,238,240,.4);">
+              <img data-basinframe data-live="doc&amp;solo" src="assets/veritas_basin.webp" alt="veritas, recorded as it runs" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;"><video data-basinframe data-basinmirror muted playsinline autoplay aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; background:#000;"></video>
               <div style="position:absolute; inset:0; box-shadow:inset 0 0 12px rgba(0,0,0,.7); background:linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,0) 42%);"></div>
             </div>
           </div>
 
           <!-- the bowl's parts, labelled outside the picture: a leader from each part to its line (top view photo at 0.2904 canvas px a photo px) -->
-          <svg viewBox="0 0 930 512" style="position:absolute; inset:0; width:930px; height:512px; pointer-events:none; overflow:visible;" aria-hidden="true"><g stroke="rgba(236,231,221,.32)" stroke-width="1" fill="none"><path d="M656 96 L749 92"/><path d="M732 133 L749 124"/><path d="M711 176 L749 156"/><path d="M671 211 L749 200"/><path d="M656 321 L749 262"/></g><g fill="rgba(236,231,221,.6)"><circle cx="656" cy="96" r="2.5"/><circle cx="732" cy="133" r="2.5"/><circle cx="711" cy="176" r="2.5"/><circle cx="671" cy="211" r="2.5"/><circle cx="656" cy="321" r="2.5"/></g></svg>
-          <div style="position:absolute; left:755px; top:84px; width:175px; font-family:'Space Grotesk',sans-serif; font-size:12px; line-height:1.4; color:#A8A298;">
+          <svg viewBox="0 0 930 512" style="position:absolute; inset:0; width:930px; height:512px; pointer-events:none; overflow:visible;" aria-hidden="true"><g stroke="rgba(236,231,221,.32)" stroke-width="1" fill="none"><path d="M656 221 L749 217"/><path d="M732 258 L749 249"/><path d="M711 301 L749 281"/><path d="M671 336 L749 325"/><path d="M656 446 L749 387"/></g><g fill="rgba(236,231,221,.6)"><circle cx="656" cy="221" r="2.5"/><circle cx="732" cy="258" r="2.5"/><circle cx="711" cy="301" r="2.5"/><circle cx="671" cy="336" r="2.5"/><circle cx="656" cy="446" r="2.5"/></g></svg>
+          <div style="position:absolute; left:755px; top:209px; width:175px; font-family:'Space Grotesk',sans-serif; font-size:12px; line-height:1.4; color:#A8A298;">
             <div style="position:absolute; top:0;"><span style="color:#ECE7DD;">tap</span>, fed by a 5&nbsp;V pump</div>
             <div style="position:absolute; top:32px;"><span style="color:#ECE7DD;">bowl</span> 26 &times; 21 &times; 9&frac34;&nbsp;in</div>
             <div style="position:absolute; top:64px;"><span style="color:#ECE7DD;">sealed clear tray</span>: 20&nbsp;mm of water, 6.2&nbsp;L</div>
@@ -277,7 +277,7 @@
       </div>
       <div style="height:clamp(28px,5vh,48px);"></div>
       <div class="vv-verlabel" style="margin:14px 0 8px; display:flex; align-items:baseline; gap:14px; position:relative; z-index:2;"><div style="font-family:'Bricolage Grotesque',sans-serif; font-weight:600; font-size:15px; color:#F0ECE4;"><span style="color:#8A8378;">2</span> &nbsp;v<span style="color:#E2A461;">[er]</span>itas</div><div style="font-family:'Space Grotesk',sans-serif; font-size:11px;"><a href="https://kat-titter.github.io/veritas/" target="_blank" rel="noopener" style="color:#ECE7DD; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere;">kat-titter.github.io/veritas &#8599;</a></div></div>
-      <div data-zoombig style="margin:8px 0 0; aspect-ratio:4/3; overflow:hidden; background:#000; border:1px solid rgba(236,231,221,.18); border-radius:6px; position:relative; z-index:1;"><img data-live="doc" src="assets/veritas_basin.webp" loading="lazy" alt="veritas running in a browser: its title, the basin with the water pouring from the tap to the drain, and the line of code naming the dream" style="width:100%;height:100%;object-fit:cover;"><iframe data-liveframe="doc" title="veritas, live" style="width:100%;height:100%;object-fit:cover;; border:0; display:none; background:#000;"></iframe></div><div data-promptline data-text="" aria-live="polite" style="margin-top:10px; font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-size:13px; line-height:1.5; color:#A8A298;"></div>
+      <div data-zoombig style="margin:8px 0 0; aspect-ratio:4/3; overflow:hidden; background:#000; border:1px solid rgba(236,231,221,.18); border-radius:6px; position:relative; z-index:1;"><img data-live="doc" src="assets/veritas_basin.webp" loading="lazy" alt="veritas running in a browser: its title, the basin with the water pouring from the tap to the drain, and the line of code naming the dream" style="width:100%;height:100%;object-fit:cover;"><iframe data-basinbig title="veritas, live: the basin seen from above" style="width:100%;height:100%; border:0; display:none; background:#000;"></iframe></div><div data-promptline data-text="" aria-live="polite" style="margin-top:10px; font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-size:13px; line-height:1.5; color:#A8A298;"></div>
       
     </div>
   </section>
@@ -644,13 +644,14 @@ class Component extends DCLogic {
       const l = lb(), el = group[idx]; if (!l || !el) return;
       l.querySelector('[data-lb-img]').src = el.getAttribute('data-lbitem');
       l.querySelector('[data-lb-cap]').innerHTML = el.getAttribute('data-cap') || '';
-      l.querySelectorAll('[data-lb-prev], [data-lb-next]').forEach((b) => { b.style.display = group.length > 1 ? '' : 'none'; });   // one picture: no arrows
+      l.querySelectorAll('[data-lb-prev], [data-lb-next]').forEach((b) => { b.style.display = group.length > 1 ? 'flex' : 'none'; });   // one picture: no arrows
     };
     const isOpen = () => { const l = lb(); return l && l.style.display === 'flex'; };
     const open = (el) => {
       const grp = el.getAttribute('data-lbgroup');
       group = grp ? Array.from(document.querySelectorAll('[data-lbgroup="' + grp + '"][data-lbitem]')) : [el];
-      idx = Math.max(0, group.indexOf(el)); lb().style.display = 'flex'; document.body.style.overflow = 'hidden'; render();
+      const l = lb(); if (!l) return;
+      idx = Math.max(0, group.indexOf(el)); l.style.display = 'flex'; document.body.style.overflow = 'hidden'; render();
     };
     const close = () => { const l = lb(); if (l) l.style.display = 'none'; document.body.style.overflow = ''; };
     const step = (d) => { if (group.length < 2) return; idx = (idx + d + group.length) % group.length; render(); };
@@ -681,26 +682,27 @@ class Component extends DCLogic {
 }
 </script>
 <script>
-// veritas, live: when the spring answers (this Mac's, or one named in this page's address as ?spring=<its feed/ address>), the views
-// of the basin become the running page itself, both drinking from the same spring; otherwise they keep the recording.
-(async () => {
-  const named = new URLSearchParams(location.search).get('spring');
-  const pointed = await fetch('../verse/spring.json', { cache: 'no-store' }).then((r) => r.json()).then((j) => j.feed).catch(() => null);   // where the spring is now
-  for (const base of [named, pointed, 'http://127.0.0.1:8770/feed/'].filter(Boolean)) {
-    try {
-      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 1500);
-      const j = await (await fetch(new URL('now.json', base), { cache: 'no-store', signal: ctl.signal })).json(); clearTimeout(tm);
-      if (!j.frame || j.tap === false) continue;
-      const apply = () => document.querySelectorAll('iframe[data-liveframe]').forEach((f) => {   // the page renders its sections late: keep checking
-        if (f.dataset.on) return; f.dataset.on = '1';
-        f.src = '../verse/sync.html?' + f.dataset.liveframe + '&spring=' + encodeURIComponent(base);
-        f.style.display = 'block'; const im = f.previousElementSibling; if (im) im.style.display = 'none';
-      });
-      apply(); setInterval(apply, 1000);
-      document.querySelectorAll('[data-livelabel]').forEach((el) => { el.lastChild.textContent = el.dataset.livelabel; });
-      return;
-    } catch (e) {}
-  }
+// veritas in the window: the page itself (same origin on GitHub Pages). It pours the live spring when it answers, and otherwise its
+// reservoir: 60 stored frames, 5 s each, through the live fluid, a fresh order every lap, so a reader never sees it repeat.
+// The screen in the drawing shows the same water, frame for frame (the window's canvas, streamed). Without access, the recordings stay.
+(() => {
+  const SRC = '/veritas/sync.html?doc';
+  const mirrored = (v, c) => { const tr = v.srcObject && v.srcObject.getVideoTracks()[0]; return v._cv === c && tr && tr.readyState === 'live'; };   // a rebuilt frame or video starts a new stream
+  const attach = (f) => {
+    let d = null; try { d = f.contentDocument; } catch (e) {}
+    if (!d || !d.head || !d.querySelector('canvas')) return false;   // not veritas (another host, a 404): the recording stays
+    if (!d.querySelector('style[data-vvonly]')) { const st = d.createElement('style'); st.setAttribute('data-vvonly', ''); st.textContent = 'h1, #code, #dry { display:none !important; }'; d.head.appendChild(st); }   // only the water
+    const c = d.querySelector('canvas'), v = document.querySelector('video[data-basinmirror]');
+    if (c && v && c.captureStream && !mirrored(v, c)) { v._cv = c; v.srcObject = c.captureStream(30); v.play().catch(() => {}); v.style.display = 'block'; if (v.previousElementSibling) v.previousElementSibling.style.display = 'none'; }
+  };
+  const tick = () => {                               // the page renders its sections late and may rebuild them: look again each second
+    const f = document.querySelector('iframe[data-basinbig]'); if (!f) return;
+    if (!f.dataset.on) { f.dataset.on = '1';
+      f.addEventListener('load', () => { if (attach(f) === false) return; f.style.display = 'block'; if (f.previousElementSibling) f.previousElementSibling.style.display = 'none'; setTimeout(() => attach(f), 1500); });
+      f.src = SRC; }
+    attach(f);
+  };
+  tick(); setInterval(tick, 1000);
 })();
 </script>
 <script>
@@ -712,8 +714,9 @@ class Component extends DCLogic {
     el.setAttribute('data-text', t); const n = Math.max(...t.split('\n').map((l) => l.length)), w = el.clientWidth - 32;
     if (w > 0) el.style.fontSize = Math.max(8, Math.min(13, w/(n*0.6))) + 'px'; });
   const tick = async () => {
-    const f = document.querySelector('iframe[data-liveframe]'); base = f && f.style.display === 'block' ? decodeURIComponent(f.src.split('&spring=')[1] || '') : null;
-    if (base) { try { const j = await (await fetch(new URL('now.json', base), { cache: 'no-store' })).json(); if (j.prompt) { set('water = dream("' + j.prompt.replace(' ~ ', '\n~ ') + '")'); return; } } catch (e) {} }
+    let w = null; try { const f = document.querySelector('iframe[data-basinbig]'); w = f && f.contentDocument && f.contentDocument.getElementById('water'); } catch (e) {}
+    const now = w && w.textContent.trim();
+    if (now && now !== 'water = None') { set(now); return; }   // what veritas says is in the water: a live dream, or its reservoir
     set(caps[k++ % caps.length]);
   };
   tick(); setInterval(tick, 4000);
