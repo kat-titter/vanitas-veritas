@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>veritas</title>
+<!-- source: https://github.com/kat-titter/vanitas-veritas (code and words 100% AI, written by Claude Code; the picks are the artist's) -->
+<link rel="code-repository" href="https://github.com/kat-titter/vanitas-veritas">
 <link rel="icon" href="data:,">
 <meta name="description" content="veritas: the web half of vanitas_veritas, one water with vanitas, the sink. The water is a machine, dreaming. Reach in, and it slips away.">
 <style>
@@ -251,7 +253,8 @@ void main(){
     { float rl = length(ql); ql += ql/max(rl, 1e-4)*0.00085/max(rl, RD*0.9); }    // light bent round the hole
     float rimL = 0., film = 0., men = 0.;                                                   // through a bubble the dream swells and bends: you see a form, barely
     for (int i = 0; i < 16; i++) { vec4 bb = uBub[i]; if (bb.z <= 0.) continue;
-      vec2 dq = ql-bb.xy; float an = atan(dq.y, dq.x), sd_ = uBs[i];
+      vec2 dq = ql-bb.xy; if (dot(dq, dq) > 4.41*bb.z*bb.z) continue;   // past 2.1 radii no term below reaches (wobble at most 1.27, rings end by t 1.6): skip the trig
+      float an = atan(dq.y, dq.x), sd_ = uBs[i];
       float wob = 1. + 0.14*sin(2.*an + sd_*6.3 + uTime*0.55) + 0.08*sin(3.*an + sd_*17. - uTime*0.4) + 0.05*sin(5.*an + sd_*29. + uTime*0.9);   // never round: a glob that wobbles
       float t = length(dq)/(bb.z*wob);
       if (bb.w < 0.) {                                                            // popping as goo: the skin sags, oozes out in a few thick strands, and melts back into the water
