@@ -11,7 +11,7 @@ The water itself, live: [**veritas**](https://kat-titter.github.io/veritas/).
 
 ## Two pieces, one water
 
-- **vanitas** is the sink: a freestanding stainless-steel sink with a self-portrait above it, designed and not yet built (first for tiat's *Epistemologies of Slop*, 2026). Real water lies over a screen in its bowl, and the tap runs; an old MacBook Pro under it dreams the picture.
+- **vanitas** is the sink: a freestanding stainless-steel sink with a self-portrait above it, designed and not yet built (first for tiat's *Epistemologies of Slop*, 2026). Real water lies over a screen in its bowl, and the tap runs; a Mac mini under it dreams the picture.
 - **veritas** is the same basin on the web, [`verse/sync.html`](verse/sync.html). A hand in either moves the water in both, over public Nostr relays.
 - **The faucet handle is the tap.** Hold it and generation stops, and every basin drains.
 
@@ -36,7 +36,7 @@ caffeinate -i python3 code/sink.py            # veritas at http://127.0.0.1:8770
 caffeinate -i python3 code/sink.py --public   # and to everyone, through a Cloudflare quick tunnel
 ```
 
-On the sink's own MacBook Pro, for good:
+On the sink's own Mac mini, for good:
 
 ```bash
 bash code/setup_sink.sh     # packages, models, cloudflared, two test dreams
