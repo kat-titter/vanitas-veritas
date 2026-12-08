@@ -2,10 +2,9 @@
 
 **No water, no dream.** A sink you can't wash your hands in: its water is a GPU dreaming vanitas still lifes without end, poured from the tap to the drain. By Katherine Titterton, San Francisco, 2026.
 
-Three documents, each linking the others:
+Two documents, each linking the other:
 
 - [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html): the piece, [how the water is made](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html#basin), the price; print it for a submission
-- [**the build guide**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html): parts, wiring, setup and upkeep
 - [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html): why the piece is this way and how it works underneath, with sources; texts and a rider for hosts as an appendix
 
 The water itself, live: [**veritas**](https://kat-titter.github.io/veritas/).
@@ -37,7 +36,7 @@ caffeinate -i python3 code/sink.py            # veritas at http://127.0.0.1:8770
 caffeinate -i python3 code/sink.py --public   # and to everyone, through a Cloudflare quick tunnel
 ```
 
-On the sink's own MacBook Pro, for good (the build guide walks through it):
+On the sink's own MacBook Pro, for good:
 
 ```bash
 bash code/setup_sink.sh     # packages, models, cloudflared, two test dreams
@@ -57,7 +56,7 @@ The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/
 | [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from (rendered with the `render-loop` skill in `.claude/skills/`) |
 | [`verse/sync.html`](verse/sync.html) | veritas: one page, WebGL2, no build step |
 | [`verse/blackpaper.html`](verse/blackpaper.html), [`verse/deploy_verse.py`](verse/deploy_verse.py) | the black paper, and the script that publishes it and veritas at their short address |
-| [`documents/`](documents/) | the doc and the build guide, with their pictures |
+| [`documents/`](documents/) | the doc, with its pictures |
 | [`documents/web_copies.py`](documents/web_copies.py) | the doc's pictures as web copies under 1 MB, sized to how large each one shows; the full-size masters live in `source/doc_masters/` (local only) |
 
 ## Colophon
