@@ -13,7 +13,9 @@ WARM_SCALE = 40.0                # red minus blue above this in the source: the 
 CONTRAST = 1.30                  # S-curve steepness (above 1: more contrast)
 BLACK_GAMMA = 1.18               # deepens the blacks
 GAIN = 1.05
-SOFT_W, GLOSS_W = 0.10, 0.55     # the loop's faint dream softness, and the bloom on its brightest highlights (a wet sheen)
+SOFT_W, SOFT_SIGMA = 0.10, 2.2   # the loop's faint dream softness: how much, and its blur radius in pixels at 640 x 480
+GLOSS_W, GLOSS_SIGMA = 0.55, 6   # the bloom on its brightest highlights (a wet sheen): how much, and how far it spreads
+GLOSS_FLOOR = 205                # only levels above this bloom: the speculars, not the skin of the picture
 
 def _warmth(x):                  # where the source is warm: the gold mask, 0..1
     return np.clip((x[..., 0:1] - x[..., 2:3])/WARM_SCALE, 0, 1)
@@ -35,8 +37,8 @@ def grade_color(x):
     """HxWx3 float 0..255 in and out: softness and sheen, deep blacks, then the lock and the S-curve (the loop's order)."""
     from scipy.ndimage import gaussian_filter              # the loop scripts have scipy; the spring needs only harmonize
     warm = _warmth(x)                                       # read from the source, before the grade moves the colours
-    x = (1 - SOFT_W)*x + SOFT_W*gaussian_filter(x, (2.2, 2.2, 0))
-    bloom = GLOSS_W*gaussian_filter(np.clip(x - 205, 0, None), (6, 6, 0))   # only the bright speculars bloom
+    x = (1 - SOFT_W)*x + SOFT_W*gaussian_filter(x, (SOFT_SIGMA, SOFT_SIGMA, 0))
+    bloom = GLOSS_W*gaussian_filter(np.clip(x - GLOSS_FLOOR, 0, None), (GLOSS_SIGMA, GLOSS_SIGMA, 0))
     x = 255 - (255 - x)*(255 - bloom)/255
     x = np.clip(np.clip(x/255, 0, 1)**BLACK_GAMMA*GAIN, 0, 1)*255
     return (_s_curve(np.clip(_lock(x, warm)/255, 0, 1))*255).astype(np.float32)
@@ -49,3 +51,11 @@ def vignette(w, h, strength=0.28):
 def grain(w, h, amount=4.0):
     """A fixed fine grain (the same every frame), HxWx3."""
     return np.random.default_rng(0).normal(0, amount, (h, w, 3))
+
+if __name__ == '__main__':      # python3 code/harmonize.py: the grade still gives the output the piece was made with
+    import hashlib
+    x = np.random.default_rng(1).integers(0, 256, (48, 64, 3), dtype=np.uint8)
+    got = (hashlib.sha1(np.asarray(harmonize(Image.fromarray(x))).tobytes()).hexdigest()[:12],
+           hashlib.sha1(grade_color(x.astype(np.float32)).tobytes()).hexdigest()[:12])
+    assert got == ('4a6bc33ed054', '0fef215cc81e'), f'the grade changed: {got}'
+    print('grade unchanged: harmonize and grade_color match the pinned output')

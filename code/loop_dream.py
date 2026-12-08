@@ -35,6 +35,7 @@ HIGH_STR   = 0.70   # re-dream strength BETWEEN sources (weirder / more unique)
 SEED       = 7
 FPS        = 12
 OUT        = os.path.join(ROOT, "video", "veritas_loop_v45_slow.mp4")
+os.makedirs(os.path.dirname(OUT), exist_ok=True)   # video/ is local only: a fresh clone has none
 
 # liquid, gooey, luxe, clean+dirty, swelling-bubble — NOT hazy
 PROMPT = ("vanitas, a face and skull slowly melting into a single swelling "

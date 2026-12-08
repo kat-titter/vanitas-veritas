@@ -9,7 +9,6 @@ spring_feed/
 .venv/
 *.pt
 *.log
-.progress
 .DS_Store
 __pycache__/
 *.pyc

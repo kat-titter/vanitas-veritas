@@ -19,7 +19,8 @@ from harmonize import grade_color, vignette, grain   # the palette lock, one hom
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
 CACHE=os.path.join(HERE,"anchors_final.pt")
 OUT=os.path.join(ROOT,"video","veritas_loop_v45_"+( "4k" if len(sys.argv)<=2 else sys.argv[2])+".mp4")
-PROG=OUT[:-4]+".progress"                        # how far, and the time left, beside the video
+PROG=os.path.splitext(OUT)[0]+".progress"        # how far, and the time left, beside the video
+os.makedirs(os.path.dirname(OUT),exist_ok=True)  # video/ is local only: a fresh clone has none
 MODEL="stable-diffusion-v1-5/stable-diffusion-v1-5"
 device="mps"
 M=int(sys.argv[1]) if len(sys.argv)>1 else 190     # frames/gap (M=19 -> 10% preview)

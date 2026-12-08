@@ -233,6 +233,8 @@ uniform float uS, uTime, uCursorOn, uHold, uGrip, uWater, uPlug, uDrip, uGlass;
 uniform vec4 uRQ[4]; uniform float uRN;          // other hands: where (basin units), grip, and 1 if the hand is at the sink
 uniform vec4 uBub[16]; uniform float uBs[16];       // uBs: each bubble's own seed, for its wobble and the way it tears                              // soap bubbles on the water: centre, radius, how present (they swell slowly, then pop)
 const vec3 BONE = vec3(0.95,0.91,0.82);
+const float W2 = 0.14, W3 = 0.08, W5 = 0.05;   // a bubble's wobble: its 2-, 3- and 5-lobed amplitudes
+const float T_REACH = 1.66;                    // in wobbled radii, the farthest any ring or rim term below reaches (the pop ring ends by t 1.58)
 float caustic(vec2 p, float t){                 // light focused by the moving surface: a slow net, brightest where the dream is
   vec2 i = p; float c = 1.;
   for (int n = 0; n < 4; n++) { float tt = t*(1. - 3.5/float(n + 1));
@@ -253,9 +255,10 @@ void main(){
     { float rl = length(ql); ql += ql/max(rl, 1e-4)*0.00085/max(rl, RD*0.9); }    // light bent round the hole
     float rimL = 0., film = 0., men = 0.;                                                   // through a bubble the dream swells and bends: you see a form, barely
     for (int i = 0; i < 16; i++) { vec4 bb = uBub[i]; if (bb.z <= 0.) continue;
-      vec2 dq = ql-bb.xy; if (dot(dq, dq) > 4.41*bb.z*bb.z) continue;   // past 2.1 radii no term below reaches (wobble at most 1.27, rings end by t 1.6): skip the trig
+      vec2 dq = ql-bb.xy; float reach = (1. + W2 + W3 + W5)*T_REACH*bb.z;   // the widest the wobbling glob and its rings can be
+      if (dot(dq, dq) > reach*reach) continue;                                // past it no term below adds anything: skip the trig
       float an = atan(dq.y, dq.x), sd_ = uBs[i];
-      float wob = 1. + 0.14*sin(2.*an + sd_*6.3 + uTime*0.55) + 0.08*sin(3.*an + sd_*17. - uTime*0.4) + 0.05*sin(5.*an + sd_*29. + uTime*0.9);   // never round: a glob that wobbles
+      float wob = 1. + W2*sin(2.*an + sd_*6.3 + uTime*0.55) + W3*sin(3.*an + sd_*17. - uTime*0.4) + W5*sin(5.*an + sd_*29. + uTime*0.9);   // never round: a glob that wobbles
       float t = length(dq)/(bb.z*wob);
       if (bb.w < 0.) {                                                            // popping as goo: the skin sags, oozes out in a few thick strands, and melts back into the water
         float k = -bb.w, gone = 1. - k, ease = gone*gone*(3. - 2.*gone);          // slow to start, slow to finish
