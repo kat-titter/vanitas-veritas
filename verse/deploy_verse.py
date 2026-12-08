@@ -8,19 +8,16 @@
 # The link preview (og.jpg, 1200x630, about 60 KB: an image from iii on ink) lives only in the published repo, never here
 # (no binaries in the source repo); the meta tags that point at it are added at publish time.
 #   add --push to commit and push (otherwise it only writes the files)
-import pathlib, re, subprocess, sys
+import os, pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-DEST = pathlib.Path.home() / 'Claude/Projects/veritas'
+DEST = pathlib.Path(os.environ.get('VERITAS_SITE') or HERE.parent.parent / 'veritas')   # the published repo's checkout: beside this one, or VERITAS_SITE
 args = set(sys.argv[1:])
 
 def read(name, committed=False):
     if committed:
         return subprocess.run(['git', 'show', f'HEAD:verse/{name}'], cwd=HERE, capture_output=True, text=True, check=True).stdout
     return (HERE / name).read_text()
-
-def rehome(html):
-    return html
 
 C = '--committed' in args
 pages = {'index.html': read('sync.html', C), 'blackpaper.html': read('blackpaper.html', C)}
@@ -44,7 +41,7 @@ def preview(html, name):                      # the picture a shared link unfurl
     return html.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + tags, 1)
 
 for name, html in pages.items():
-    (DEST / name).write_text(preview(rehome(html) if name != 'index.html' else html, name))
+    (DEST / name).write_text(preview(html, name))
 (DEST / '.nojekyll').write_text('')
 (DEST / 'README.md').write_text("""# vanitas_veritas
 
