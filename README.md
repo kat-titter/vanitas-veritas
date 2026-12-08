@@ -2,7 +2,7 @@
 
 **No water, no dream.** A sink you can't wash your hands in: its water is a GPU dreaming vanitas still lifes without end, poured from the tap to the drain. By Katherine Titterton, San Francisco, 2026.
 
-Two documents, each linking the other:
+Three documents, each linking the others:
 
 - [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html): the piece, [how the water is made](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html#basin), the price; print it for a submission
 - [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html): why the piece is this way and how it works underneath, with sources; texts and a rider for hosts as an appendix
