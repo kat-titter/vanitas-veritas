@@ -126,6 +126,7 @@
   .dec dl { margin:0; display:grid; grid-template-columns:44px minmax(0,1fr); gap:6px 13px; font-size:13.5px; }
   .dec dt { font:520 10px/2.1 var(--body); letter-spacing:.18em; text-transform:uppercase; color:var(--quiet); }
   .dec dd { margin:0; }
+  .dec .hue { margin:21px 0 0 57px; max-width:380px; }
   .m { display:inline-block; width:12px; height:12px; border-radius:50%; justify-self:center; margin-top:4px; }
   .m.p { background:var(--gold); }
   .m.n { border:1.6px solid var(--gold); }
@@ -183,6 +184,7 @@
     .dec summary .m.n::before { border:1.6px solid var(--gold); }
     .dec summary .m.q::before { border:1.6px dashed var(--mute); }
     .dec .in { padding-left:0; }
+    .dec .hue { margin-left:0; }
   }
   @media print {
     @page { margin:14mm; background:#0B0A09; @bottom-left { content:"vanitas_veritas, black paper"; color:#8A8378; font:9px sans-serif; } @bottom-right { content:counter(page) " / " counter(pages); color:#8A8378; font:9px sans-serif; } }
@@ -376,7 +378,30 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
       <div class="in"><dl><dt>why</dt><dd>The off switch nobody has for the data centre, put where a hand already goes. Held, it reaches the spring and every web basin <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/verse/sync.html#L532-L540">sync.html:532&ndash;540</a>.</dd><dt>cost</dt><dd>It stops generation, not the GPU: the model stays loaded (commit &ldquo;the handle stops generation, not the GPU&rdquo;). Power ends only at the strip. One visitor can dry the room for everyone, which is the point.</dd></dl></div></details>
 
     <details id="c-gold"><summary><i>10</i><span>Where does colour go?</span><span><mark>gold alone, for what is chosen</mark></span><span class="over">full colour; none</span><span class="m"></span><span class="m"></span><span class="m p"><b>serves: taste stays hers</b></span><span class="m"></span></summary>
-      <div class="in"><dl><dt>why</dt><dd>Kat: &ldquo;gold should mean the current choice or highlight, everywhere&rdquo; (commit dbd3ee1). The grade does the same to every frame: a cool monochrome, with gold only where the source was warm <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/harmonize.py#L18-L29">harmonize.py:18&ndash;29</a>.</dd><dt>cost</dt><dd>Warm subjects drift: daisies still dream yellow (the project&rsquo;s own to-do list, unpublished). &ldquo;gold ball&rdquo; had to become a negative prompt <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/sink.py#L69-L74">sink.py:69&ndash;74</a>.</dd></dl></div></details>
+      <div class="in"><dl><dt>why</dt><dd>Kat: &ldquo;gold should mean the current choice or highlight, everywhere&rdquo; (commit dbd3ee1). The grade does the same to every frame: a cool monochrome, with gold only where the source was warm <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/harmonize.py#L18-L29">harmonize.py:18&ndash;29</a>.</dd><dt>cost</dt><dd>Warm subjects drift: daisies still dream yellow (the project&rsquo;s own to-do list, unpublished). &ldquo;gold ball&rdquo; had to become a negative prompt <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/sink.py#L69-L74">sink.py:69&ndash;74</a>.</dd><dt>hue</dt><dd>Not quite gold: halfway between gold and Claude&rsquo;s orange, so what the figure brings up reads as treasure or as vomit<sup class="ref"><a href="#r1">1</a></sup>. This paper&rsquo;s gold sits on the midpoint. The rendered loop has one gold tone <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/loop_render.py#L33">loop_render.py:33</a>; its shadows lean orange and its lights lean gold. Every gold pixel is also light from a screen: electricity a GPU burned to dream it. <span class="note">The aim is Kat&rsquo;s, from 23 November, not in a commit; the hues are measured.</span></dd></dl>
+      <figure class="hue">
+        <svg viewBox="0 0 360 158" role="img" aria-label="The rendered loop's coloured pixels by hue, from 52 to 96 degrees, brown where dark and pale gold where light, between Claude's orange at 39 degrees and CSS gold at 95; this paper's gold sits at 67.">
+          <text x="20" y="12">the loop&rsquo;s coloured pixels, by hue</text>
+          <path d="M81 100V98.8q0 -1.2 1.2 -1.2h15.6q1.2 0 1.2 1.2V100Z" fill="#763F1D"><title>48 to 52&deg;: 1,094 pixels</title></path>
+          <path d="M101 100V83.2q0 -3 3 -3h12q3 0 3 3V100Z" fill="#7F481E"><title>52 to 56&deg;: 9,071 pixels</title></path>
+          <path d="M121 100V35.7q0 -3 3 -3h12q3 0 3 3V100Z" fill="#955720"><title>56 to 60&deg;: 30,848 pixels</title></path>
+          <path d="M141 100V27q0 -3 3 -3h12q3 0 3 3V100Z" fill="#AF6B24"><title>60 to 64&deg;: 34,855 pixels</title></path>
+          <path d="M161 100V33.6q0 -3 3 -3h12q3 0 3 3V100Z" fill="#C67F28"><title>64 to 68&deg;: 31,808 pixels</title></path>
+          <path d="M181 100V36.5q0 -3 3 -3h12q3 0 3 3V100Z" fill="#D7912D"><title>68 to 72&deg;: 30,506 pixels</title></path>
+          <path d="M201 100V37.4q0 -3 3 -3h12q3 0 3 3V100Z" fill="#E39F31"><title>72 to 76&deg;: 30,078 pixels</title></path>
+          <path d="M221 100V39q0 -3 3 -3h12q3 0 3 3V100Z" fill="#EBAD36"><title>76 to 80&deg;: 29,361 pixels</title></path>
+          <path d="M241 100V44.9q0 -3 3 -3h12q3 0 3 3V100Z" fill="#F0BB4A"><title>80 to 84&deg;: 26,656 pixels</title></path>
+          <path d="M261 100V52.1q0 -3 3 -3h12q3 0 3 3V100Z" fill="#F2C562"><title>84 to 88&deg;: 23,361 pixels</title></path>
+          <path d="M281 100V66.4q0 -3 3 -3h12q3 0 3 3V100Z" fill="#F3CD66"><title>88 to 92&deg;: 16,763 pixels</title></path>
+          <path d="M301 100V91.4q0 -3 3 -3h12q3 0 3 3V100Z" fill="#F2D371"><title>92 to 96&deg;: 5,316 pixels</title></path>
+          <line class="axl" x1="20" y1="100" x2="340" y2="100"/>
+          <g class="tk"><line x1="34" x2="34" y1="100" y2="106"/><line x1="174.5" x2="174.5" y1="100" y2="106"/><line x1="316.5" x2="316.5" y1="100" y2="106"/></g>
+          <rect x="23" y="108" width="22" height="12" rx="3" fill="#D97757"/><rect x="163.5" y="108" width="22" height="12" rx="3" fill="#E2A461"/><rect x="305.5" y="108" width="22" height="12" rx="3" fill="#FFD700"/>
+          <text x="23" y="138">Claude&rsquo;s orange</text><text x="174.5" y="138" text-anchor="middle">this paper</text><text x="327.5" y="138" text-anchor="end">CSS gold</text>
+          <g class="tk"><text x="23" y="154">#D97757 39&deg;</text><text x="174.5" y="154" text-anchor="middle">#E2A461 67&deg;</text><text x="327.5" y="154" text-anchor="end">#FFD700 95&deg;</text></g>
+        </svg>
+        <figcaption>Hue on the OKLCH wheel, in degrees. Bars: every pixel with colour (chroma above 0.06) in 48 frames of the rendered loop, 7% of all, each bar painted its pixels&rsquo; typical colour. Orange from Anthropic&rsquo;s stylesheet<sup class="ref"><a href="#r34">34</a></sup>, gold from CSS<sup class="ref"><a href="#r35">35</a></sup>.</figcaption>
+      </figure></div></details>
 
     <details id="c-steel"><summary><i>11</i><span>What is the sink made of?</span><span><mark>stainless steel</mark></span><span class="over">the basalt basin of early October</span><span class="m q"><b>reason not recorded</b></span><span class="m"></span><span class="m"></span><span class="m"></span></summary>
       <div class="in"><dl><dt>why</dt><dd>Not recorded. Stainless was the June design; a stone basin was proposed in between; on 26 October the stone page was archived and every doc returned to steel (commits 5954abc, 5afd7d1). <a href="#q-steel">Question 4</a>.</dd><dt>cost</dt><dd>Unknown until the reason is.</dd></dl></div></details>
@@ -775,6 +800,8 @@ content  { "p": [[u, v], &hellip;],   <i>up to 24 points</i>
   <li id="r31">Viola, P., &amp; Jones, M. (2001). Rapid object detection using a boosted cascade of simple features. <i>CVPR 2001</i>, 1, I-511&ndash;I-518. <a href="https://doi.org/10.1109/CVPR.2001.990517">doi:10.1109/CVPR.2001.990517</a>.</li>
   <li id="r32">Ye, H., Zhang, J., Liu, S., Han, X., &amp; Yang, W. (2023). IP-Adapter: Text compatible image prompt adapter for text-to-image diffusion models. <a href="https://arxiv.org/abs/2308.06721">arXiv:2308.06721</a>.</li>
   <li id="r33">Titterton, K. (2026). vanitas-veritas, source repository. <a href="https://github.com/kat-titter/vanitas-veritas">github.com/kat-titter/vanitas-veritas</a>.</li>
+  <li id="r34">Anthropic. (n.d.). Site stylesheet: <code>--color-clay-primary: #d97757</code>; the same orange fills the Claude mark on claude.com. <a href="https://www.anthropic.com/">anthropic.com</a>. Read 7 December 2026.</li>
+  <li id="r35">W3C. (n.d.). <i>CSS Color Module Level 4</i>, named colour <code>gold</code>: #ffd700. <a href="https://www.w3.org/TR/css-color-4/">w3.org/TR/css-color-4</a>. Read 7 December 2026.</li>
 </ol>
 </section>
 
