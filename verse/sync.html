@@ -27,7 +27,7 @@
   body.nogpu #dry { display:block; }
   body.sink h1, body.sink #code { display:none; }                  /* in the stone: only the water */
   h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }   /* the name is in the tab; the page shows only the water */
-  body.doc #code { display:none; }                               /* the document shows the prompt beside the mirror */
+  body.doc h1, body.doc #code, body.doc #dry { display:none; }   /* in the document's window: only the water; the document prints the prompt under it */
   body:not(.code) #code { display:none; }                        /* the web shows only the water, full screen; ?code: the framed basin with its line */
   @media (max-width:600px) { h1 { left:16px; top:16px; font-size:16px; } }
 </style>
