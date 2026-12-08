@@ -17,5 +17,5 @@ code/archive/
 verse/HANDOFF.md
 _review/
 
-# the build guide is private: kept outside the public repo (a local copy, not committed)
-documents/Vanitas Veritas - Build Guide.dc.html
+# private: the build guide (kept locally in documents/_private/, out of the public site)
+documents/_private/
