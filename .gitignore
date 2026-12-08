@@ -1,29 +1,28 @@
-# Large or regenerable: kept local, never in the public repo
+# large / regenerable — not for the public repo
 video/
 _archive/
 _order_tests/
 source/
 code/models/
-research/
-spring_feed/
-.venv/
 *.pt
 *.log
 .DS_Store
 __pycache__/
 *.pyc
-
-# Private working notes and other pieces: never tracked
-currents_2027/
-documents/_private/
-synkhole/
-verse/HANDOFF.md
-
-# Retired pages and older studies stay local
+research/
+spring_feed/
 verse/_archive/
 code/archive/
+verse/HANDOFF.md
+_review/
+currents_2027/
+synkhole/
+.venv/
 verse/sink_cycle.html
 verse/strategy.html
 verse/study/
 verse/*.webm
 verse/*.mp4
+
+# private: the build guide (kept locally in documents/_private/, out of the public site)
+documents/_private/

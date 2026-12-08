@@ -2,11 +2,11 @@
 
 **No water, no dream.** A sink you can't wash your hands in: its water is a GPU dreaming vanitas still lifes without end, poured from the tap to the drain. By Katherine Titterton, San Francisco, 2026.
 
-The water, live: [**veritas**](https://kat-titter.github.io/veritas/). The piece: [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html). How to build it: [**the build guide**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html). Why: [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html).
+The water, live: [**veritas**](https://kat-titter.github.io/veritas/). The piece: [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html). Why it is this way and how it works underneath: [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html).
 
 ## 100% AI, one human in the loop
 
-Every line of code in this repository and every word of its documents was written by Claude Code. AI-generated, all of it: the spring, the basin, the build guide, this README. The water looks like slime because it is slop (the piece began for tiat's *Epistemologies of Slop*), and I wanted the making to be as honest as the water.
+Every line of code in this repository and every word of its documents was written by Claude Code. AI-generated, all of it: the spring, the basin, the doc, this README. The water looks like slime because it is slop (the piece began for tiat's *Epistemologies of Slop*), and I wanted the making to be as honest as the water.
 
 What I did was choose. Midjourney dreamed far more pictures than anyone needs; I kept eight. Claude proposed, and I kept or cut, every time. Those picks are the only control in the system, the human in the loop, the circle in the doc. Everything else is the machine.
 
@@ -37,6 +37,7 @@ flowchart TB
     FRAMES["2560 x 1920 frame + 1280 x 960 copy<br/>one every 2.5 to 3.5 s"]
     NOW["now.json: newest frame, prompt, tap"]
     TUN["Cloudflare quick tunnel<br/>verse/spring.json points to it"]
+    RES["the reservoir: dreams stored earlier,<br/>poured on the web while the spring sleeps"]
   end
   subgraph basin["veritas: verse/sync.html, WebGL2"]
     POLL["polls now.json, crossfades in the new frame"]
@@ -56,6 +57,7 @@ flowchart TB
   WALK --> WATCH -.-> KEY
   WALK --> GRADE --> UP --> FRAMES --> NOW --> TUN
   TUN --> POLL --> DYE
+  RES -.->|no spring answers| POLL
   FLUID --> DYE --> SHOW
   HAND --> FLUID
   HAND <--> NOSTR
@@ -64,7 +66,7 @@ flowchart TB
   classDef human fill:#2a1f12,stroke:#E2A461,color:#F0ECE4
   classDef machine fill:#16171a,stroke:#8A8378,color:#ECE7DD
   class MJ,MOOD,INBOX,HAND,LEVER human
-  class WORDS,KEY,WAY,WALK,WATCH,GRADE,UP,FRAMES,NOW,TUN,POLL,DYE,FLUID,SHOW,NOSTR,CAM machine
+  class WORDS,KEY,WAY,WALK,WATCH,GRADE,UP,FRAMES,NOW,TUN,RES,POLL,DYE,FLUID,SHOW,NOSTR,CAM machine
 ```
 
 ## Kept small, kept running
@@ -90,7 +92,7 @@ caffeinate -i python3 code/sink.py --public   # and to everyone, through a Cloud
 python3 code/sink.py --sheet 8                # eight dreams on one contact sheet, timed, then stop
 ```
 
-On the sink's own MacBook Pro, for good (the build guide walks through it):
+On the sink's own Mac mini, for good:
 
 ```bash
 bash code/setup_sink.sh     # packages, models, cloudflared, two test dreams
@@ -104,7 +106,7 @@ The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/
 ```
 code/      the spring and the loop it grew from (Python)
 verse/     veritas, the black paper, and the script that publishes them
-documents/ the doc and the build guide, with their pictures
+documents/ the doc, with its pictures
 .claude/   the render-loop skill that made the 2026 loop
 ```
 
@@ -123,3 +125,7 @@ documents/ the doc and the build guide, with their pictures
 ## Colophon
 
 Stable Diffusion 1.5 with LCM-LoRA, IP-Adapter, Real-ESRGAN, stable fluids (Stam, 1999), Nostr; Midjourney for the style, by hand. Code and documents written by Claude Code (Anthropic), picked and steered by the artist. Code under the [MIT License](LICENSE); the images are the artist's.
+
+## History
+
+Commit messages were reworded on 2026-12-06 to describe the changes only; the files at every commit are unchanged.
