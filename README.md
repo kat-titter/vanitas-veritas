@@ -1,20 +1,71 @@
-# vanitas_veritas
+# vanitas veritas
 
 **No water, no dream.** A sink you can't wash your hands in: its water is a GPU dreaming vanitas still lifes without end, poured from the tap to the drain. By Katherine Titterton, San Francisco, 2026.
 
-Three documents, each linking the others:
+The water, live: [**veritas**](https://kat-titter.github.io/veritas/). The piece: [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html). How to build it: [**the build guide**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html). Why: [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html).
 
-- [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html): the piece, [how the water is made](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html#basin), the price; print it for a submission
-- [**the build guide**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Build%20Guide.dc.html): parts, wiring, setup and upkeep
-- [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html): the thesis, where it goes, and texts and a rider for hosts and juries
+## 100% AI, one human in the loop
 
-The water itself, live: [**veritas**](https://kat-titter.github.io/veritas/).
+Every line of code in this repository and every word of its documents was written by Claude Code. AI-generated, all of it: the spring, the basin, the build guide, this README. The water looks like slime because it is slop (the piece began for tiat's *Epistemologies of Slop*), and I wanted the making to be as honest as the water.
 
-## Two pieces, one water
+What I did was choose. Midjourney dreamed far more pictures than anyone needs; I kept eight. Claude proposed, and I kept or cut, every time. Those picks are the only control in the system, the human in the loop, the circle in the doc. Everything else is the machine.
 
-- **vanitas** is the sink: a freestanding stainless-steel sink with a self-portrait above it, designed and not yet built (first for tiat's *Epistemologies of Slop*, 2026). Real water lies over a screen in its bowl, and the tap runs; an old MacBook Pro under it dreams the picture.
-- **veritas** is the same basin on the web, [`verse/sync.html`](verse/sync.html). A hand in either moves the water in both, over public Nostr relays.
-- **The faucet handle is the tap.** Hold it and generation stops, and every basin drains.
+Vanitas painters put a skull among the flowers and a soap bubble beside it: *homo bulla*, a person is a bubble. *Memento mori.* In San Francisco in 2026 the skull wears a new face, the fear that AI ends us, and the bubble is the one we are all standing in, waiting to hear it pop. This sink takes the temperature of the city now. Reach in. The water slips away.
+
+## How a picture reaches the basin
+
+Gold is a human choice; grey is the machine. Read from [`code/sink.py`](code/sink.py) and [`verse/sync.html`](verse/sync.html).
+
+```mermaid
+flowchart TB
+  subgraph taste["taste: her choices"]
+    MJ["Midjourney, her style reference"]
+    MOOD["8 pictures she kept<br/>source/moodboard"]
+    INBOX["new Midjourney pictures,<br/>saved by hand to source/mj_inbox"]
+    MJ -->|she picks| MOOD
+  end
+  subgraph spring["the spring: code/sink.py on an Apple-silicon Mac"]
+    WORDS["a new prompt in her recipe's words<br/>vanitas, flower, skull, soap bubble"]
+    KEY["a dream: img2img in latent space<br/>Stable Diffusion 1.5 + LCM-LoRA, 10 steps,<br/>pulled toward one of her pictures"]
+    WAY["3 waypoints, bent toward a third picture"]
+    WALK["Catmull-Rom walk through them<br/>12 frames a stretch, VAE decode, 640 x 480"]
+    WATCH["light watch: past her range,<br/>the next dream pulls harder"]
+    GRADE["palette lock<br/>code/harmonize.py"]
+    UP["Real-ESRGAN x4 on the Neural Engine<br/>code/upscale.py, its own process"]
+  end
+  subgraph feed["the frame feed: spring_feed/"]
+    FRAMES["2560 x 1920 frame + 1280 x 960 copy<br/>one every 2.5 to 3.5 s"]
+    NOW["now.json: newest frame, prompt, tap"]
+    TUN["Cloudflare quick tunnel<br/>verse/spring.json points to it"]
+  end
+  subgraph basin["veritas: verse/sync.html, WebGL2"]
+    POLL["polls now.json, crossfades in the new frame"]
+    DYE["the dream poured as dye at the tap,<br/>drained at the hole"]
+    FLUID["stable fluids, 256 x 256: curl, force,<br/>advect, 36 pressure steps, project"]
+    SHOW["glass, soap bubbles, caustics, soft tone"]
+  end
+  subgraph visitor["the visitor"]
+    HAND["a hand in the water"]
+    NOSTR["Nostr relays: every basin<br/>feels every hand"]
+    CAM["at the sink: a face, held in memory,<br/>steers the dream (IP-Adapter)"]
+    LEVER["the faucet handle: hold it,<br/>and every basin drains"]
+  end
+  MOOD --> KEY
+  INBOX -->|the next dream| KEY
+  WORDS --> KEY --> WAY --> WALK
+  WALK --> WATCH -.-> KEY
+  WALK --> GRADE --> UP --> FRAMES --> NOW --> TUN
+  TUN --> POLL --> DYE
+  FLUID --> DYE --> SHOW
+  HAND --> FLUID
+  HAND <--> NOSTR
+  CAM --> KEY
+  LEVER --> NOW
+  classDef human fill:#2a1f12,stroke:#E2A461,color:#F0ECE4
+  classDef machine fill:#16171a,stroke:#8A8378,color:#ECE7DD
+  class MJ,MOOD,INBOX,HAND,LEVER human
+  class WORDS,KEY,WAY,WALK,WATCH,GRADE,UP,FRAMES,NOW,TUN,POLL,DYE,FLUID,SHOW,NOSTR,CAM machine
+```
 
 ## Kept small, kept running
 
@@ -25,8 +76,9 @@ Each choice was measured on an Apple M5 with 16 GB.
 - **The upscaler in its own process**, on the Neural Engine: Core ML holds Python's lock, so it cannot share one with the dreaming.
 - **No black frames**: attention slicing turns fp16 dreams to NaN on Apple GPUs, so it is off, and an empty dream raises instead of pouring.
 - **It keeps flowing**: a GPU error restarts from the last dream; a stalled upscaler gives a plainly enlarged frame and restarts; six frames wait in a queue poured every 2.5 to 3.5 s.
-- **Little kept**: the last 60 frames on disk; prompts walked by a stride, never stored; the place in them survives a restart.
+- **Little kept**: the last 60 frames on disk; prompts walked by a stride, never stored; the place in them survives a restart. A face at the sink is never written to disk.
 - **Little shown**: the spring serves only the page, the newest-frame note and the frames, never its key or its state.
+- **The basin at 60 fps** on a 1440 x 900 retina screen in Chrome: bubbles far from a pixel are skipped before any trig.
 
 ## Run it
 
@@ -35,6 +87,7 @@ On any Apple-silicon Mac:
 ```bash
 caffeinate -i python3 code/sink.py            # veritas at http://127.0.0.1:8770/
 caffeinate -i python3 code/sink.py --public   # and to everyone, through a Cloudflare quick tunnel
+python3 code/sink.py --sheet 8                # eight dreams on one contact sheet, timed, then stop
 ```
 
 On the sink's own MacBook Pro, for good (the build guide walks through it):
@@ -44,22 +97,29 @@ bash code/setup_sink.sh     # packages, models, cloudflared, two test dreams
 bash code/sink.sh install   # the spring and the full-screen page, at every login
 ```
 
-The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/models/` (both local only). `--public` writes each new tunnel address to `verse/spring.json`, so the plain veritas address finds the water. Midjourney pictures saved by hand to `source/mj_inbox/` become the next dream.
+The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/models/` (both local only; `setup_sink.sh` fills them). `--public` writes each new tunnel address to `verse/spring.json`, so the plain veritas address finds the water.
 
 ## Files
+
+```
+code/      the spring and the loop it grew from (Python)
+verse/     veritas, the black paper, and the script that publishes them
+documents/ the doc and the build guide, with their pictures
+.claude/   the render-loop skill that made the 2026 loop
+```
 
 | path | what it is |
 |---|---|
 | [`code/sink.py`](code/sink.py) | the spring: dreams, walks, upscales, pours, serves veritas |
 | [`code/upscale.py`](code/upscale.py) | Real-ESRGAN x4: Neural Engine for the spring, GPU for the loop |
-| [`code/latent.py`](code/latent.py), [`code/harmonize.py`](code/harmonize.py) | slerp, Catmull-Rom and the VAE's way in and out; the palette lock |
+| [`code/latent.py`](code/latent.py) | slerp, Catmull-Rom and the VAE's way in and out |
+| [`code/harmonize.py`](code/harmonize.py) | the palette lock, the one grade every script uses |
 | [`code/setup_sink.sh`](code/setup_sink.sh), [`code/sink.sh`](code/sink.sh) | the sink's computer: install once, then run for good |
-| [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from (rendered with the `render-loop` skill in `.claude/skills/`) |
+| [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from: dream the anchors, render at 4K, try loop orders fast |
 | [`verse/sync.html`](verse/sync.html) | veritas: one page, WebGL2, no build step |
-| [`verse/blackpaper.html`](verse/blackpaper.html), [`verse/deploy_verse.py`](verse/deploy_verse.py) | the black paper, and the script that publishes it and veritas at their short address |
-| [`documents/`](documents/) | the doc and the build guide, with their pictures |
-| [`documents/web_copies.py`](documents/web_copies.py) | the doc's pictures as web copies under 1 MB, sized to how large each one shows; the full-size masters live in `source/doc_masters/` (local only) |
+| [`verse/deploy_verse.py`](verse/deploy_verse.py) | publishes veritas and the black paper to kat-titter.github.io/veritas |
+| [`documents/web_copies.py`](documents/web_copies.py) | the doc's pictures as web copies under 1 MB; the full-size masters stay local |
 
 ## Colophon
 
-Stable Diffusion 1.5 with LCM-LoRA, Real-ESRGAN, stable fluids (Stam, 1999); Midjourney for the style, by hand. Built with Claude and Claude Code. Code under the [MIT License](LICENSE); the images are the artist's.
+Stable Diffusion 1.5 with LCM-LoRA, IP-Adapter, Real-ESRGAN, stable fluids (Stam, 1999), Nostr; Midjourney for the style, by hand. Code and documents written by Claude Code (Anthropic), picked and steered by the artist. Code under the [MIT License](LICENSE); the images are the artist's.

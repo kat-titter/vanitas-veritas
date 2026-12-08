@@ -1,17 +1,30 @@
-# large / regenerable — not for the public repo
+# Large or regenerable: kept local, never in the public repo
 video/
 _archive/
 _order_tests/
 source/
 code/models/
+research/
+spring_feed/
+.venv/
 *.pt
 *.log
 .progress
 .DS_Store
 __pycache__/
 *.pyc
-research/
-spring_feed/
+
+# Private working notes and other pieces: never tracked
+currents_2027/
+documents/_private/
+synkhole/
+verse/HANDOFF.md
+
+# Retired pages and older studies stay local
 verse/_archive/
 code/archive/
-verse/HANDOFF.md
+verse/sink_cycle.html
+verse/strategy.html
+verse/study/
+verse/*.webm
+verse/*.mp4
