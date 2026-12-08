@@ -16,7 +16,6 @@ re-dreaming.  Run with --fresh to re-dream.
 """
 import os, sys, glob, math, subprocess, torch, numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
 from diffusers import StableDiffusionImg2ImgPipeline, LCMScheduler
 
 HERE  = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +27,6 @@ CACHE = os.path.join(HERE, "anchors_final.pt")      # cached anchors live alongs
 W, H, INFER, GUID, device = 640, 480, 8, 1.5, "mps"
 
 # ---- v4.4 FINAL: 8 frames, hybrid order, 3x slower, harmonized grade ----
-SUBSET     = None   # None = use all 8 veritas frames
 ORDER      = [0,1,4,3,2,7,6,5]   # loop order (sorted-index sequence); None = sorted
 D          = 4      # denser dreamed waypoints -> more unique / wandering
 M          = 190    # decode frames per anchor gap  (3x slower -> ~8:30 loop)
@@ -49,50 +47,22 @@ NEG = ("text, watermark, signature, frame, border, grid, hazy, foggy, blurry, "
        "washed out, milky, low contrast, flat, sculpture, marble statue, ocean, "
        "sea, waves, water ripples, puddle")
 
-# ---- grade (clearer + luxe + clean/dirty, no warp, no fog-lift) ----
-SOFT_W      = 0.10   # barely-there dream softness
-GLOSS_W     = 0.55   # specular highlight bloom -> wet luxury sheen
-BLACK_GAMMA = 1.18   # deepen blacks (harmonized)
-GAIN        = 1.05
-CONTRAST    = 1.30   # (harmonized) contrast S-curve steepness
-# palette lock: cool monochrome base + goldish-orange accent (matches source/harmonized/)
-COOL        = (0.93, 0.98, 1.09)   # slight cool/blue tint for the monochrome base
-GOLD_TONE   = (1.22, 0.80, 0.30)   # goldish-orange for the warm accents
-WARM_SCALE  = 40.0                 # source R-B above this => full gold accent
-GRAIN       = 4.0    # fine grain (dirty)
-VIG_STR     = 0.28   # grime vignette (dirty + focus + luxe)
 
 fresh = "--fresh" in sys.argv
 
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from latent import slerp, catmull, Vae           # shared with the spring (identical to the functions this render was made with)
+from harmonize import grade_color, vignette, grain   # the palette lock, one home for every script
 
-_yy,_xx=np.mgrid[0:H,0:W]
-_r=np.sqrt(((_xx-W/2)/(W/2))**2+((_yy-H/2)/(H/2))**2)
-VIGNETTE=(1-VIG_STR*np.clip(_r-0.55,0,None)/0.65)[...,None]   # darken edges (grime/luxe)
-_GRAIN=np.random.default_rng(0).normal(0,GRAIN,(H,W,3))        # fixed grain (dirty, static)
-
+VIGNETTE, GRAIN = vignette(W, H), grain(W, H)    # the finish, at 640 x 480 here (loop_render applies it after the upscale)
 def grade(img):
-    x=img.astype(np.float32)
-    warm=np.clip((x[...,0:1]-x[...,2:3])/WARM_SCALE,0,1)       # SOURCE warmth (gold accent mask)
-    x=(1-SOFT_W)*x+SOFT_W*gaussian_filter(x,(2.2,2.2,0))       # faint dream softness
-    hi=np.clip(x-205,0,None)                                   # only bright speculars
-    bloom=GLOSS_W*gaussian_filter(hi,(6,6,0))
-    x=255-(255-x)*(255-bloom)/255                              # wet glossy sheen
-    n=np.clip(x/255,0,1)**BLACK_GAMMA*GAIN                     # deep luxe blacks + pop
-    x=np.clip(n,0,1)*255
-    # palette lock: cool monochrome base; gold-orange ONLY where source is warm (R>B)
-    lum=(0.299*x[...,0:1]+0.587*x[...,1:2]+0.114*x[...,2:3])
-    x=(1-warm)*(lum*np.array(COOL))+warm*(lum*np.array(GOLD_TONE))
-    n=np.clip(x/255,0,1); x=(1/(1+np.exp(-CONTRAST*4*(n-0.5))))*255  # harmonized contrast pop
-    x=x*VIGNETTE+_GRAIN                                        # grime vignette + grain
-    return np.clip(x,0,255).astype(np.uint8)
+    return np.clip(grade_color(img.astype(np.float32))*VIGNETTE + GRAIN, 0, 255).astype(np.uint8)
 
 print("loading pipe…")
 pipe=StableDiffusionImg2ImgPipeline.from_pretrained(MODEL,torch_dtype=torch.float32,
         safety_checker=None,requires_safety_checker=False)
 pipe.scheduler=LCMScheduler.from_config(pipe.scheduler.config)
-pipe.load_lora_weights(LCM); pipe.fuse_lora(); pipe=pipe.to(device)
+pipe.load_lora_weights(LCM, weight_name='pytorch_lora_weights.safetensors'); pipe.fuse_lora(); pipe=pipe.to(device)   # the file named, so it loads offline too
 pipe.set_progress_bar_config(disable=True)
 pipe.enable_attention_slicing(); pipe.vae.enable_slicing()
 vae,SCALE=pipe.vae,pipe.vae.config.scaling_factor
@@ -101,7 +71,6 @@ V=Vae(vae,device); dec=V.dec
 def enc_img(im): return V.enc(im.convert("RGB").resize((W,H),Image.LANCZOS))   # stretched to 4:3, as this render did
 
 srcs=sorted(glob.glob(os.path.join(SRC,"*.png")))
-if SUBSET: srcs=[srcs[i] for i in SUBSET]      # v4.4 test: only the chosen frames
 if ORDER:  srcs=[srcs[i] for i in ORDER]       # apply chosen loop order
 print("loop order:", [os.path.basename(p)[:36] for p in srcs])
 src_lat=[enc_img(Image.open(p)) for p in srcs]
