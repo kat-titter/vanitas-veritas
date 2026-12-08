@@ -16,3 +16,6 @@ verse/_archive/
 code/archive/
 verse/HANDOFF.md
 _review/
+
+# private: the build guide (kept locally in documents/_private/, out of the public site)
+documents/_private/
