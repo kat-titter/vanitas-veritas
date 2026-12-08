@@ -112,6 +112,9 @@
 .vv-plate img { display:block; width:100%; height:100%; object-fit:cover; object-position:var(--at,50% 50%); cursor:zoom-in; transition:transform .6s cubic-bezier(.2,.7,.2,1); }
 .vv-plate img:hover, .vv-plate img:focus-visible { transform:scale(1.03); }
 [data-lbitem] { cursor:zoom-in; }
+.vv-cord { filter:drop-shadow(0 0 2.5px rgba(226,164,97,.85)); transition:opacity .6s ease, filter .6s ease; }
+.vv-cord.vv-off { opacity:.22; filter:none; }
+@media print { .vv-cord { filter:none; } }
 .vv-parts > div { background:#0B0A09; box-shadow:0 0 0 3px #0B0A09; }   /* the expanded view's dotted line passes behind the labels */
 .vv-ph { display:inline-block; }
 @media (max-width: 600px) { .vv-ph { display:inline; } }
@@ -241,14 +244,15 @@
           <!-- post -->
           <div style="position:absolute; left:413px; top:182px; width:7px; height:32px; background:linear-gradient(90deg,#6f7478,#c6cacc,#65696d);"></div>
 
-          <!-- the cord: from the computer, up behind the backsplash, into an outlet on the wall; drawn before the sink so it leaves from behind it, in the gold of screen light -->
-          <svg viewBox="0 0 696 512" style="position:absolute; inset:0; width:696px; height:512px; pointer-events:none; overflow:visible;" aria-hidden="true"><path d="M490 238 C 506 196, 546 183, 578 177" fill="none" stroke="#D2914F" stroke-width="1.6" stroke-linecap="round"/><rect x="572.5" y="158" width="11" height="17" rx="2" fill="#0B0A09" stroke="rgba(236,231,221,.6)"/><path d="M576 163 v4 M580 163 v4" stroke="rgba(236,231,221,.75)" stroke-width="1.2"/><text x="578" y="150" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="8" letter-spacing="1.1" fill="#9A9387">WALL OUTLET</text></svg>
+          
           <!-- front-on sink (real photo, cut out) -->
           <div style="position:absolute; left:280px; top:202px; width:273px; height:273px;">
             <img src="assets/sink_front_cut.png" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain;">
           </div>
+          <!-- the cord: the handle is the switch, so the wall outlet feeds it directly; gold like screen light, lit while the water runs, dark when the handle is held off -->
+          <svg viewBox="0 0 696 512" style="position:absolute; inset:0; width:696px; height:512px; pointer-events:none; overflow:visible;" aria-hidden="true"><path class="vv-cord" d="M424 214 C 462 196, 532 182, 572 170" fill="none" stroke="#D2914F" stroke-width="1.6" stroke-linecap="round"/><rect x="572.5" y="158" width="11" height="17" rx="2" fill="#0B0A09" stroke="#D2914F"/><path d="M576 163 v4 M580 163 v4" stroke="#D2914F" stroke-width="1.2"/><text x="578" y="150" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="8" letter-spacing="1.1" fill="#9A9387">WALL OUTLET</text></svg>
           <!-- orange handle (off switch) -->
-          <div data-hold role="button" tabindex="0" title="Hold to turn the water off" style="position:absolute; left:402px; top:204px; width:23px; height:32px; cursor:pointer; touch-action:none; transform:scale(1.23); transform-origin:0 0;">
+          <div data-hold role="button" tabindex="0" title="Hold to turn the water off" style="position:absolute; left:404.6px; top:207.7px; width:23px; height:32px; cursor:pointer; touch-action:none; transform:scale(1.23); transform-origin:50% 50%; transition:rotate .45s cubic-bezier(.3,.7,.2,1);">
             <div style="position:absolute; left:7px; top:7px; width:9px; height:21px; background:#D2914F; border-radius:4px;"></div>
             <div style="position:absolute; left:2px; top:2px; width:19px; height:9px; background:#D2914F; border-radius:5px;"></div>
           </div>
@@ -512,6 +516,8 @@ class Component extends DCLogic {
       if (held === on) return;
       held = on;
       $('video').forEach((v) => { try { on ? v.pause() : v.play(); } catch (e) {} });
+      $('.vv-cord').forEach((c) => c.classList.toggle('vv-off', on));   // held: the switch is off, the cord goes dark
+      $('[data-hold]').forEach((b) => { b.style.rotate = on ? '90deg' : '0deg'; });   // and the handle turns a quarter
       $('[data-hold]').forEach((b) => { b.style.filter = on ? 'brightness(1.25)' : 'none'; });
       $('[data-basinframe], [data-zoombig] > *, [data-promptline]').forEach((b) => drain(b, on));   // no water, no dream
       notes.forEach((n) => { n.style.color = on ? '#E2A461' : '#8A8378'; });
