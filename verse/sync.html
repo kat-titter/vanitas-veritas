@@ -417,7 +417,7 @@ function lightStep(dt){
   pull += ((off ? 1 : 0) - pull)*(1 - Math.exp(-dt/(off ? 5 : 0.8)));
   if (wasOff && !off) { refill = 1; lightR = 0; }     // switched on: the pour and the light start from the bulb
   wasOff = off;
-  if (off) { lightAmt *= Math.exp(-dt/5); refill = 0; }
+  if (off) { lightAmt *= Math.exp(-dt/5); lightR = 0; refill = 0; }   // no lit circle while off: the basin's own light fades
   else { lightR += dt*0.16; if (lightR > 1.1) lightAmt = 1; refill *= Math.exp(-dt/7); }   // lightR past the basin: all lit
 }
 const STALE = () => Math.max(20, 8*live.every)*1000;
