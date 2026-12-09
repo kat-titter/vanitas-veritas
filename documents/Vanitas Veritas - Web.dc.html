@@ -701,6 +701,13 @@ class Component extends DCLogic {
 }
 </script>
 <script>
+// what veritas says is in its water: its #water line (two .ln lines when a dream is blended), or null while dry.
+// 'water = None' is sync.html's dry line (verse/sync.html, the #water element's starting text); the doc reads it only here.
+window.vvWater = (d) => { const w = d && d.getElementById && d.getElementById('water'); if (!w) return null;
+  const t = ([...w.querySelectorAll('.ln')].map((l) => l.textContent).join('\n') || w.textContent).trim();
+  return t && t !== 'water = None' ? t : null; };
+</script>
+<script>
 // veritas in the window: the page itself (same origin on GitHub Pages). It pours the live spring when it answers, and otherwise its
 // reservoir: 60 stored frames, 5 s each, through the live fluid, a fresh order every lap, so a reader never sees it repeat.
 // The screen in the drawing shows the same water, frame for frame (the window's canvas, streamed). Without access, the recordings stay.
@@ -710,9 +717,9 @@ class Component extends DCLogic {
   // attach(f): if the frame is veritas and can pour, show it in the window and stream its canvas to the drawing's screen; false otherwise
   const attach = (f) => {
     let d = null; try { d = f.contentDocument; } catch (e) {}
-    if (!d || !d.head || !d.querySelector('canvas') || d.body.classList.contains('nogpu')) return false;
-    const wl = d.getElementById('water'), wt = wl && wl.textContent.trim();
-    if (!wt || wt === 'water = None') return false;   // no water pouring yet (sync.html's dry line): keep the recording; tick() asks again each second   // not veritas (another host, a 404) or no WebGL2 to pour with: the recording stays; true once it is
+    if (!d || !d.head || !d.querySelector('canvas')) return false;   // not veritas (another host, a 404): the recording stays
+    if (d.body.classList.contains('nogpu')) return false;            // no WebGL2 to pour with: the recording stays
+    if (!window.vvWater(d)) return false;                             // no water pouring yet: the recording stays; tick() asks again each second
     if (f.style.display !== 'block') { f.style.display = 'block'; if (f.previousElementSibling) f.previousElementSibling.style.display = 'none'; }   // veritas is pouring: the window shows it
     const c = d.querySelector('canvas'), v = document.querySelector('video[data-basinmirror]');
     if (c && v && c.captureStream && !mirrored(v, c)) { v._cv = c; v.srcObject = c.captureStream(30); v.play().catch(() => {}); v.style.display = 'block'; if (v.previousElementSibling) v.previousElementSibling.style.display = 'none'; }
@@ -760,9 +767,8 @@ class Component extends DCLogic {
     el.setAttribute('data-text', t); const n = Math.max(...t.split('\n').map((l) => l.length)), w = el.clientWidth - 32;
     if (w > 0) el.style.fontSize = Math.max(8, Math.min(13, w/(n*0.6))) + 'px'; });
   const tick = async () => {
-    let w = null; try { const f = document.querySelector('iframe[data-basinbig]'); w = f && f.contentDocument && f.contentDocument.getElementById('water'); } catch (e) {}
-    const now = w && ([...w.querySelectorAll('.ln')].map((l) => l.textContent).join('\n') || w.textContent).trim();   // a blended dream keeps its two lines
-    if (now && now !== 'water = None') { set(now); return; }   // 'water = None' is sync.html's dry line (#water's starting text)   // what veritas says is in the water: a live dream, or its reservoir
+    let now = null; try { const f = document.querySelector('iframe[data-basinbig]'); now = window.vvWater(f && f.contentDocument); } catch (e) {}
+    if (now) { set(now); return; }   // what veritas says is in the water
     set(caps[k++ % caps.length]);
   };
   tick(); setInterval(tick, 4000);
