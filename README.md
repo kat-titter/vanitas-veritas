@@ -24,7 +24,7 @@ flowchart TD
   DREAM --> WALK["a slow walk<br/>to the next dream"]
   WALK --> GRADE["palette lock"]
   GRADE --> UP["Real-ESRGAN x4,<br/>Neural Engine"]
-  UP --> FEED["frame feed,<br/>one every 3 s"]
+  UP --> FEED["frame feed,<br/>every 2.5 to 3.5 s"]
   FEED --> BASIN["veritas: stable fluids,<br/>WebGL2"]
   RES["stored dreams"] -.->|spring asleep| BASIN
   HAND["a visitor's hand"] --> BASIN
