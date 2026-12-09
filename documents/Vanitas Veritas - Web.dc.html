@@ -710,7 +710,9 @@ class Component extends DCLogic {
   // attach(f): if the frame is veritas and can pour, show it in the window and stream its canvas to the drawing's screen; false otherwise
   const attach = (f) => {
     let d = null; try { d = f.contentDocument; } catch (e) {}
-    if (!d || !d.head || !d.querySelector('canvas') || d.body.classList.contains('nogpu')) return false;   // not veritas (another host, a 404) or no WebGL2 to pour with: the recording stays; true once it is
+    if (!d || !d.head || !d.querySelector('canvas') || d.body.classList.contains('nogpu')) return false;
+    const wl = d.getElementById('water'), wt = wl && wl.textContent.trim();
+    if (!wt || wt === 'water = None') return false;   // no water pouring yet (sync.html's dry line): keep the recording; tick() asks again each second   // not veritas (another host, a 404) or no WebGL2 to pour with: the recording stays; true once it is
     if (f.style.display !== 'block') { f.style.display = 'block'; if (f.previousElementSibling) f.previousElementSibling.style.display = 'none'; }   // veritas is pouring: the window shows it
     const c = d.querySelector('canvas'), v = document.querySelector('video[data-basinmirror]');
     if (c && v && c.captureStream && !mirrored(v, c)) { v._cv = c; v.srcObject = c.captureStream(30); v.play().catch(() => {}); v.style.display = 'block'; if (v.previousElementSibling) v.previousElementSibling.style.display = 'none'; }
