@@ -7,12 +7,27 @@
 #                                                 it reads HEAD:verse/, so it works only once the move to verse/ is committed)
 # The link preview (og.jpg, 1200x630, about 60 KB: an image from iii on ink) lives only in the published repo, never here
 # (no binaries in the source repo); the meta tags that point at it are added at publish time.
-#   add --push to commit and push (otherwise it only writes the files)
-import os, pathlib, re, subprocess, sys
+#   add --push to commit and push (otherwise it only writes the files); --dest=<folder> writes to another checkout of the site (never with --push)
+import json, pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-DEST = pathlib.Path(os.environ.get('VERITAS_SITE') or HERE.parent.parent / 'veritas')   # the published repo's checkout: beside this one, or VERITAS_SITE
 args = set(sys.argv[1:])
+unknown = sorted(x for x in args if x not in ('--committed', '--push') and not x.startswith('--dest='))
+if unknown: sys.exit(f'unknown option(s): {" ".join(unknown)} (the folder goes as --dest=<folder>); nothing written')
+dest = next((x.split('=', 1)[1] for x in args if x.startswith('--dest=')), '')
+if dest and '--push' in args: sys.exit('--push publishes to the site\'s main: use it from the main checkout only, never with --dest (open a pull request from that branch instead); nothing written')
+DEST = pathlib.Path(dest or HERE.parent.parent / 'veritas').expanduser()   # the site's checkout beside this repo; --dest=<folder>: another checkout, e.g. a branch for a pull request (never pushed from here)
+
+FRAME = re.compile(r'^[\w.-]+\.jpg$')                 # the page's own rule for a stored frame (verse/sync.html, the reservoir section)
+def reservoir():                                      # the stored dreams the web basin pours while the spring sleeps: checked here, never built here.
+    res = DEST / 'reservoir'                          # The frames are [syn[k]]hole's reservoir (kat-titter/currents-2027, synkhole/reservoir/, made by
+    try: runs = json.loads((res / 'index.json').read_text())['runs']   # its src/reservoir.py from a banked walk of code/sink.py), copied into the site repo by hand, as og.jpg is
+    except (OSError, KeyError, ValueError): sys.exit(f'no readable reservoir/index.json with "runs" in {DEST}: without it the web basin is dry; nothing written')
+    runs = [[f for f in r if isinstance(f, str) and FRAME.match(f)] for r in runs if isinstance(r, list)]; runs = [r for r in runs if r]
+    missing = [f for r in runs for f in r if not (res / f).exists()]; total = sum(f.stat().st_size for f in res.iterdir())
+    if not runs or missing or total > 6_000_000: sys.exit(f'reservoir: {sum(map(len, runs))} frames the page would pour, {len(missing)} missing, {total} bytes (6,000,000 at most); nothing written')
+    return f'reservoir: {len(runs)} dreams, {sum(len(r) for r in runs)} frames, {total} bytes'
+print(reservoir())
 
 def read(name, committed=False):
     if committed:

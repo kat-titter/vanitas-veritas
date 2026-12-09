@@ -30,6 +30,7 @@
   body.sink h1, body.sink #code { display:none; }                  /* in the stone: only the water */
   h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }   /* the name is in the tab; the page shows only the water */
   body.doc #code { display:none; }                               /* the document shows the prompt beside the mirror */
+  body:not(.code) #code { display:none; }                        /* the web shows only the water, full screen; ?code: the framed basin with its line */
   @media (max-width:600px) { h1 { left:16px; top:16px; font-size:16px; } }
 </style>
 </head>
@@ -43,12 +44,14 @@
 'use strict';
 // veritas (sync.html): the web basin, one water with vanitas, the sink (sink == sync). The water is a machine dreaming: a spring (code/sink.py, on a GPU) writes a new prompt, dreams it, and walks the
 // latent space to the next, frame by frame; every frame pours in at the tap and runs to the drain. No GPU, no water, no dream.
+// When no spring answers, the web basin pours stored dreams from the reservoir (reservoir/ beside the page), in a loop, as [syn[k]]hole does.
 // Reach in, and the water under your hand goes where your hand goes, for a moment; then it slips through your fingers, down the drain.
 const canvas = document.getElementById('c'), title = document.getElementById('title');
 const waterEl = document.getElementById('water'), gripEl = document.getElementById('grip'), codeEl = document.getElementById('code'), dry = document.getElementById('dry');
 const params = new URLSearchParams(location.search);
 if (params.has('sink')) document.body.classList.add('sink');
 if (params.has('doc')) document.body.classList.add('doc');
+if (params.has('code')) document.body.classList.add('code');
 const SPRING_HOME = '', POINTER_HOME = 'https://kat-titter.github.io/vanitas-veritas/verse/spring.json';                           // the spring's public address, once it has one; until then, on the web, the water is off
 let SPRING = params.has('spring') ? (params.get('spring') || 'feed/') : SPRING_HOME;
 if (!SPRING && !params.get('img')) fetch(POINTER_HOME + '?t=' + Date.now(), { cache:'no-store' }).then((r) => r.json()).then((j) => { if (j && j.feed) SPRING = j.feed; }).catch(() => {});   // on either public address: where the spring is now (one pointer, which sink.py rewrites)
@@ -69,8 +72,11 @@ const TAP = [0.5, 0.5 + 0.27];
 const view = { w:1, h:1, cx:0, cy:0, S:1, dpr:1 };
 function layout(){
   const w = innerWidth, h = innerHeight; view.w = w; view.h = h; view.dpr = Math.min(2, devicePixelRatio || 1);
-  const fit = params.has('sink') || params.has('doc') ? [1, 1] : w < 600 ? [0.94, 0.62] : [0.80, 0.74];   // in the stone the hole masks the edge; on the web, room for the words
-  view.S = Math.min(fit[0]*w/(2*BX), fit[1]*h/(2*BY)); view.cx = w/2; view.cy = h/2;
+  const fill = !params.has('sink') && !params.has('doc') && !params.has('code');   // the web: the water fills the window, its edges past the screen's (as [syn[k]]hole's ?fill)
+  if (fill) view.S = 1.02*Math.max(w/(2*BX), h/(2*BY));
+  else { const fit = params.has('sink') || params.has('doc') ? [1, 1] : w < 600 ? [0.94, 0.62] : [0.80, 0.74];   // in the stone the hole masks the edge; ?code: room for the words
+    view.S = Math.min(fit[0]*w/(2*BX), fit[1]*h/(2*BY)); }
+  view.cx = w/2; view.cy = h/2;
   const hw = BX*view.S, hh = BY*view.S;
   Object.assign(dry.style, { left:`${view.cx - hw}px`, top:`${view.cy - hh}px`, width:`${2*hw}px`, height:`${2*hh}px` });
   Object.assign(codeEl.style, { left:`${view.cx - hw}px`, width:`${2*hw}px`, top:`${view.cy + hh + Math.min(28, (h/2 - hh)*0.35)}px`, bottom:'auto' });
@@ -403,7 +409,8 @@ function draw(t){
 }
 
 // ---- the spring: whatever it dreamed last, and whether it is still dreaming
-const live = { A:frameTex(), B:frameTex(), mix:1, every:2, seq:null, lastNew:-1e9, have:false, prompt:'', tap:true };
+const live = { A:frameTex(), B:frameTex(), mix:1, every:2, seq:null, lastNew:-1e9, have:false, prompt:'', tap:true,
+  springAt:-1e9, springStale:20000 };   // lastNew counts stored frames too; springAt (its last frame, or an answer with the tap shut) and springStale (its own cadence) are the spring's alone
 let dark = false, wasOff = false, lamp = 1, lightAmt = 1, lightR = 9, refill = 0, pull = 0;            // dark: the light switched off here (on the web, a click on it); lamp: the glow at the tap; lightAmt: the light left in the basin; lightR: the lit circle spreading from the light when it comes back; refill: the pour from the light after it does; pull: the drain's spiral while it is off
 const lightsOff = () => LIGHT && (dark || !live.tap);
 const BULB = { y:BY, r:0.030*0.86 };                 // the light at the tap: centred on the basin's top edge, the drain hole's radius (RD*0.86); a touch within 2.5 r switches it
@@ -443,15 +450,16 @@ async function poll(){
     const r = await fetch(new URL('now.json', base), { cache:'no-store', signal:ctl.signal }); clearTimeout(tm);
     if (!r.ok) { repoint(); return false; }
     const j = await r.json(); lastAnswer = performance.now();
+    if (j.tap === false) live.springAt = lastAnswer;                    // a spring that answers with its tap shut is awake: no stored water over its drained basins
     if (!(SRC === 'sink' && lever)) live.tap = j.tap !== false;
     live.face = !!j.face;                                                // the spring sees a face at the sink            // the sink's lever, wherever it is
     if (j.seq === live.seq) return true;
     const first = live.seq === null; live.seq = j.seq;
     if (first && Date.now()/1000 - j.t > STALE()/1000) return true;     // a spring that stopped long ago: no water yet
-    live.every = Math.max(0.6, Math.min(8, +j.every || 2));
+    live.every = Math.max(0.6, Math.min(8, +j.every || 2)); live.springStale = STALE();
     live.prompt = String(j.prompt || '').slice(0, 160);
     const file = !BIG && j.small ? j.small : j.frame;                // 2560 x 1920 for big screens, 1280 x 960 otherwise
-    const im = new Image(); im.crossOrigin = 'anonymous'; const s = j.seq; im.onload = () => { if (s === live.seq) upload(im); };   // a slow old frame never lands after a newer one
+    const im = new Image(); im.crossOrigin = 'anonymous'; const s = j.seq; im.onload = () => { if (s === live.seq) { live.springAt = performance.now(); upload(im); } };   // a slow old frame never lands after a newer one
     im.src = new URL(file, base).href;
     return true;
   } catch (e) { repoint(); return false; }
@@ -460,6 +468,31 @@ let pollWait = 1200;                                   // a spring that does not
 const IMG = params.get('img'), BUBBLES = params.get('bubbles') !== '0', GLASS = params.get('glass') === '0' ? 0 : 1;   // ?glass=0: no glass (the documents show the layers one by one)   // ?img=<picture>: pour one picture, no spring (the documents use it to show the water's layers); ?bubbles=0: none
 if (IMG) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { upload(im); live.prompt = ''; }; im.src = new URL(IMG, location.href).href; }
 else (function tick(){ poll().then((ok) => { pollWait = ok ? 1200 : Math.min(15000, pollWait*1.6); setTimeout(tick, pollWait); }); })();
+
+// ---- the reservoir: water while the spring sleeps. When no spring answers, the web basin pours stored dreams through the live fluid: runs of
+// frames the spring dreamed earlier (reservoir/index.json, beside the page; no frame dreamed with a face at the sink), the runs in a fresh order
+// every visit, the frames of a run in order, so the picture morphs; when every run has poured, a new order: it loops for as long as the page is
+// open. A spring that answers takes the tap back at once. The sink keeps its own spring (no reservoir there); ?reservoir=off: none on the web.
+const POUR_STORED = !IMG && !params.has('sink') && params.get('reservoir') !== 'off', RES_LINE = 'water = reservoir.pour()  # stored dreams: the spring is asleep';
+const res = { on:false, runs:null, every:5, order:[], i:0, j:-1, nextAt:0, busy:false };
+function resShuffle(){ res.order = res.runs.map((_, n) => n); for (let n = res.order.length - 1; n > 0; n--) { const m = Math.floor(Math.random()*(n + 1)); [res.order[n], res.order[m]] = [res.order[m], res.order[n]]; } }
+function resPour(){                                    // twice a second: is the spring asleep, and is the next stored frame due?
+  const asleep = () => performance.now() - live.springAt > live.springStale;   // the spring's own clock: the stored frames never move it
+  if (!res.runs || document.hidden) return;
+  if (!asleep()) { res.on = false; return; }
+  if (!res.on) { res.on = true; live.prompt = ''; live.tap = true; live.every = res.every; res.nextAt = 0; }
+  if (res.busy || performance.now() < res.nextAt) return;
+  if (++res.j >= res.runs[res.order[res.i]].length) { res.j = 0;                       // the next dream; when every dream has poured, a new order
+    if (++res.i >= res.order.length) { const last = res.order[res.i - 1]; do resShuffle(); while (res.order.length > 1 && res.order[0] === last); res.i = 0; } }
+  const im = new Image(); res.busy = true;
+  im.onload = () => { res.busy = false; if (res.on && asleep()) { upload(im); res.nextAt = performance.now() + res.every*1000; } };
+  im.onerror = () => { res.busy = false; res.nextAt = performance.now() + 2000; };
+  im.src = new URL('reservoir/' + res.runs[res.order[res.i]][res.j], location.href).href;
+}
+if (POUR_STORED) fetch(new URL('reservoir/index.json', location.href), { cache:'no-cache' }).then((r) => r.json()).then((m) => {
+  const runs = m && Array.isArray(m.runs) ? m.runs.map((r) => Array.isArray(r) ? r.filter((f) => /^[\w.-]+\.jpg$/.test(f)) : []).filter((r) => r.length) : [];
+  if (!runs.length) return;
+  res.runs = runs; res.every = Math.max(1.5, Math.min(8, +m.every || 5)); resShuffle(); setInterval(resPour, 500); resPour(); }).catch(() => {});
 
 // ---- one water: every basin shares its hands. A touch travels as an anonymous event over public Nostr relays: where a hand is
 // in the water, whether it grips, and whether it is at the sink. No accounts, nothing stored; relays pass it on and keep nothing.
@@ -685,7 +718,7 @@ function render(){
 
 let lastText = '';
 function words(){
-  const t = water > 0.5 && live.prompt ? `water = dream("${live.prompt}")` : 'water = None';
+  const t = water > 0.5 && live.prompt ? `water = dream("${live.prompt}")` : POUR_STORED && res.on && water > 0.5 ? RES_LINE : 'water = None';
   if (t !== lastText) {                               // two lines at most, rebuilt only when the words change
     lastText = t;
     if (water > 0.5 && live.prompt) {                  // the prompt on one line, the second prompt blended into it (after '~') on the next
@@ -695,7 +728,7 @@ function words(){
       l1.append(pr); if (face) l1.append(' ', mk('oref', '--oref you')); l1.append(b ? '' : '")'); waterEl.append(l1);
       if (b) { const l2 = mk('ln', '~ '); l2.append(mk('tr', b), '")'); waterEl.append(l2); } }
     else waterEl.textContent = t;
-    codeEl.classList.toggle('dry', !(water > 0.5 && live.prompt));
+    codeEl.classList.toggle('dry', !(water > 0.5 && (live.prompt || res.on)));
     fitCode(); }
 }
 
@@ -710,7 +743,7 @@ function frame(now){
 }
 addEventListener('resize', layout);
 window.__snap = (q) => canvas.toDataURL('image/jpeg', q || 0.82);
-window.__basin = { get t(){ return simTime; }, get water(){ return water; }, get seq(){ return live.seq; }, get grip(){ return grip; }, get prompt(){ return live.prompt; }, get have(){ return live.have; }, get others(){ return net.remote.size; }, get net(){ return net.socks.filter((x) => x.open).length; },
+window.__basin = { get t(){ return simTime; }, get water(){ return water; }, get seq(){ return live.seq; }, get grip(){ return grip; }, get prompt(){ return live.prompt; }, get have(){ return live.have; }, get others(){ return net.remote.size; }, get net(){ return net.socks.filter((x) => x.open).length; }, get res(){ return POUR_STORED ? { on:res.on, runs:res.runs ? res.runs.length : 0, run:res.order[res.i], frame:res.j } : null; },
   light(on){ dark = !on; return lightsOff(); },   // the light's switch, for recordings
   bench(n = 240){ const px = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) step(1/60); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0)/n; } };   // ms per simulation step, GPU included
 const nextFrame = params.has('snap') ? (f) => setTimeout(() => f(performance.now()), 16) : requestAnimationFrame;   // ?snap runs on timers, so stills render even off screen
