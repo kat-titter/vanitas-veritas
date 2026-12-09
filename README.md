@@ -17,56 +17,21 @@ Vanitas painters put a skull among the flowers and a soap bubble beside it: *hom
 Gold is a human choice; grey is the machine. Read from [`code/sink.py`](code/sink.py) and [`verse/sync.html`](verse/sync.html).
 
 ```mermaid
-flowchart TB
-  subgraph taste["taste: her choices"]
-    MJ["Midjourney, her style reference"]
-    MOOD["8 pictures she kept<br/>source/moodboard"]
-    INBOX["new Midjourney pictures,<br/>saved by hand to source/mj_inbox"]
-    MJ -->|she picks| MOOD
-  end
-  subgraph spring["the spring: code/sink.py on an Apple-silicon Mac"]
-    WORDS["a new prompt in her recipe's words<br/>vanitas, flower, skull, soap bubble"]
-    KEY["a dream: img2img in latent space<br/>Stable Diffusion 1.5 + LCM-LoRA, 10 steps,<br/>pulled toward one of her pictures"]
-    WAY["3 waypoints, bent toward a third picture"]
-    WALK["Catmull-Rom walk through them<br/>12 frames a stretch, VAE decode, 640 x 480"]
-    WATCH["light watch: past her range,<br/>the next dream pulls harder"]
-    GRADE["palette lock<br/>code/harmonize.py"]
-    UP["Real-ESRGAN x4 on the Neural Engine<br/>code/upscale.py, its own process"]
-  end
-  subgraph feed["the frame feed: spring_feed/"]
-    FRAMES["2560 x 1920 frame + 1280 x 960 copy<br/>one every 2.5 to 3.5 s"]
-    NOW["now.json: newest frame, prompt, tap"]
-    TUN["Cloudflare quick tunnel<br/>verse/spring.json points to it"]
-    RES["the reservoir: dreams stored earlier,<br/>poured on the web while the spring sleeps"]
-  end
-  subgraph basin["veritas: verse/sync.html, WebGL2"]
-    POLL["polls now.json, crossfades in the new frame"]
-    DYE["the dream poured as dye at the tap,<br/>drained at the hole"]
-    FLUID["stable fluids, 256 x 256: curl, force,<br/>advect, 36 pressure steps, project"]
-    SHOW["glass, soap bubbles, caustics, soft tone"]
-  end
-  subgraph visitor["the visitor"]
-    HAND["a hand in the water"]
-    NOSTR["Nostr relays: every basin<br/>feels every hand"]
-    CAM["at the sink: a face, held in memory,<br/>steers the dream (IP-Adapter)"]
-    LEVER["the faucet handle: hold it,<br/>and every basin drains"]
-  end
-  MOOD --> KEY
-  INBOX -->|the next dream| KEY
-  WORDS --> KEY --> WAY --> WALK
-  WALK --> WATCH -.-> KEY
-  WALK --> GRADE --> UP --> FRAMES --> NOW --> TUN
-  TUN --> POLL --> DYE
-  RES -.->|no spring answers| POLL
-  FLUID --> DYE --> SHOW
-  HAND --> FLUID
-  HAND <--> NOSTR
-  CAM --> KEY
-  LEVER --> NOW
+flowchart TD
+  MJ["Midjourney"] -->|she keeps 8| MOOD["her 8 pictures"]
+  INBOX["a new Midjourney picture"] -.->|joins| MOOD
+  MOOD --> DREAM["a dream: new prompt,<br/>SD 1.5 + LCM-LoRA"]
+  DREAM --> WALK["a slow walk<br/>to the next dream"]
+  WALK --> GRADE["palette lock"]
+  GRADE --> UP["Real-ESRGAN x4,<br/>Neural Engine"]
+  UP --> FEED["frame feed,<br/>one every 3 s"]
+  FEED --> BASIN["veritas: stable fluids,<br/>WebGL2"]
+  RES["stored dreams"] -.->|spring asleep| BASIN
+  HAND["a visitor's hand"] --> BASIN
   classDef human fill:#2a1f12,stroke:#E2A461,color:#F0ECE4
   classDef machine fill:#16171a,stroke:#8A8378,color:#ECE7DD
-  class MJ,MOOD,INBOX,HAND,LEVER human
-  class WORDS,KEY,WAY,WALK,WATCH,GRADE,UP,FRAMES,NOW,TUN,RES,POLL,DYE,FLUID,SHOW,NOSTR,CAM machine
+  class MJ,MOOD,INBOX,HAND human
+  class DREAM,WALK,GRADE,UP,FEED,BASIN,RES machine
 ```
 
 ## Kept small, kept running
