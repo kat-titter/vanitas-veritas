@@ -572,8 +572,8 @@ function reach(on){
   send(true);
 }
 canvas.addEventListener('pointermove', moveTo);
-const onBulb = () => LIGHT && Math.hypot(hand.u - TAP[0], hand.v - TAP[1] - BULB.dy) < 1.8*BULB.r;   // the bulb is a switch for this basin only; a click does what it shows: lit, it darkens; dim, it lights
-canvas.addEventListener('pointerdown', (ev) => { moveTo(ev); if (onBulb()) { dark = !lightsOff(); return; } popAt(hand.u, hand.v); try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} reach(true); });
+const onBulb = () => LIGHT && SRC === 'web' && Math.hypot(hand.u - TAP[0], hand.v - TAP[1] - BULB.dy) < 1.8*BULB.r;   // on the web the bulb is a switch for this basin only (at the sink the lever is the tap): a click toggles it while the spring runs; with the spring's tap off it only clears the switch
+canvas.addEventListener('pointerdown', (ev) => { moveTo(ev); if (onBulb()) { dark = live.tap && !dark; return; } popAt(hand.u, hand.v); try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} reach(true); });
 canvas.addEventListener('pointerup', (ev) => { reach(false); if (ev.pointerType !== 'mouse') hand.on = false; });
 canvas.addEventListener('pointercancel', () => { reach(false); hand.on = false; });
 canvas.addEventListener('pointerleave', () => { if (!hand.down) hand.on = false; });
