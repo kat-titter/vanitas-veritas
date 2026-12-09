@@ -59,8 +59,8 @@ const SIM = 256, PI_N = SMALL ? 24 : 36, BX = 0.46, BY = 0.345;   // the basin: 
 // diss (momentum lost, 1/s), conf (eddies kept alive), lock (how fast a held palm grips, 1/s), kick (the push toward the drain on letting go); a hand still for 80 ms stops pushing (with ease above 0)
 const GOO = Math.max(0, Math.min(1, +(params.get('goo') ?? 1) || 0));
 const knob = (k, quick, goo, lo = 0) => params.has(k) ? Math.max(lo, +params.get(k) || 0) : quick + (goo - quick)*GOO;
-// the tap pours light, not water (the piece runs on electricity): a bulb at the tap is lit while it runs; turned off, the dream freezes, the light leaves the basin
-// slowly to black and what is left drains. ?light=0: the old tap, no bulb, the dream keeps re-forming
+// the tap pours light, not water (the piece runs on electricity): a soft glow at the tap is lit while it runs; turned off, the dream freezes, the light leaves the basin
+// slowly to black and what is left drains. ?light=0: the old tap, no glow, the dream keeps re-forming
 const LIGHT = params.get('light') !== '0';
 const VISC = knob('visc', 0, 14), THICK = knob('thick', 0, -0.3, -1), EASE = knob('ease', 0, 0.15), DISS = knob('diss', 0.35, 0.7), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 12), KICK = knob('kick', 0.30, 0.12);   // the default: ketchup, stiff at rest, a hard push flows in one long ribbon (picked from a grid of honey, oobleck, ketchup)
 let DYE = 1024, BIG = false;                       // the water's own resolution, set from the basin's size on screen
@@ -336,16 +336,10 @@ void main(){
       vec3 brass = vec3(0.55,0.40,0.22)*(0.55+0.45*dot(normalize(vec3(q, 0.04)), normalize(vec3(-0.5,0.6,0.6))));
       b = mix(b, brass*0.8, disc*uPlug);
 }
-    b *= max(uLight, smoothstep(uLightR, uLightR - 0.12, length(q - uTapQ)));                                                                      // the light off: the basin goes dark, slowly
-    // the bulb at the tap: what pours is light. Lit, a warm globe and its halo on the steel; off, a dim glass shell and the filament's last glow
-    { vec2 bq = q-uTapQ-vec2(0., uBulbG.x); float br = length(bq*vec2(1., 0.88));     // a pear of glass, its screw base toward the wall
-      float globe = smoothstep(uBulbG.y+aa, uBulbG.y-aa, br), shell = exp(-pow((br-uBulbG.y)/0.0013, 2.));
-      vec2 sq = bq-vec2(0., 0.021); float screw = smoothstep(aa, -aa, max(abs(sq.x)-0.0062, abs(sq.y)-0.0060));
-      b = mix(b, vec3(0.16,0.16,0.17)*(0.7+0.3*sin(sq.y*1600.))*(0.6+0.4*smoothstep(0.006,-0.006,sq.x)), screw*uBulb);
-      vec3 warm = vec3(1.0, 0.86, 0.66);
-      b = mix(b, warm*(0.02 + 1.1*uLamp)*(1. - 0.35*br/uBulbG.y), globe*uBulb);
-      b += (warm*uLamp*(0.22*exp(-br*br/0.0007) + 0.06*exp(-br*br/0.006)) + BONE*0.05*shell*(1.-uLamp))*uBulb;
-      b += warm*0.9*uLamp*exp(-pow(length(bq*vec2(1., 2.6))/0.003, 2.))*uBulb; }       // the filament
+    b *= max(uLight, smoothstep(uLightR, uLightR - 0.12, length(q - vec2(uTapQ.x, uBulbG.x))));                                                                      // the light off: the basin goes dark, slowly
+    // the light at the tap: what pours is light. A soft glow on the basin's top edge, the drain's size: light where the drain is dark. Off, it fades the same way
+    { vec2 lq = q-vec2(uTapQ.x, uBulbG.x); float lr = length(lq);
+      b += vec3(1.0, 0.90, 0.76)*uLamp*uBulb*(0.55*smoothstep(uBulbG.y*1.2, uBulbG.y*0.3, lr) + 0.12*exp(-lr*lr/(9.*uBulbG.y*uBulbG.y))); }
     b = mix(b, b/(b + max(TONE_K, 1e-3))*(1. + TONE_K), TONE_ON);                 // tone: the light rolls off and the shade opens up, so the fresh pour is no bright wedge (k 0: as before)
     col = mix(col, b, smoothstep(0.002, -0.006, sd));
   }
@@ -407,15 +401,15 @@ function draw(t){
 
 // ---- the spring: whatever it dreamed last, and whether it is still dreaming
 const live = { A:frameTex(), B:frameTex(), mix:1, every:2, seq:null, lastNew:-1e9, have:false, prompt:'', tap:true };
-let dark = false, wasOff = false, lamp = 1, lightAmt = 1, lightR = 9, refill = 0, pull = 0;            // dark: the bulb switched off here (on the web, a click on it); lamp: the bulb's glow; lightAmt: the light left in the basin; lightR: the lit circle spreading from the bulb when it comes back; refill: the pour from the bulb after it does; pull: the drain's spiral while it is off
+let dark = false, wasOff = false, lamp = 1, lightAmt = 1, lightR = 9, refill = 0, pull = 0;            // dark: the light switched off here (on the web, a click on it); lamp: the glow at the tap; lightAmt: the light left in the basin; lightR: the lit circle spreading from the light when it comes back; refill: the pour from the light after it does; pull: the drain's spiral while it is off
 const lightsOff = () => LIGHT && (dark || !live.tap);
-const BULB = { dy:0.040, r:0.0145 };                 // the bulb above the tap, in basin units: drawn there, and a touch within 1.8 r switches it
-// the light, one step: off, the bulb dims like a filament, the basin's light leaves (tau 5 s), the drain pulls in a spiral; on, the light and the pour come back from the bulb
+const BULB = { y:BY, r:0.030*0.86 };                 // the light at the tap: centred on the basin's top edge, the drain hole's radius (RD*0.86); a touch within 2.5 r switches it
+// the light, one step: off, the glow at the tap fades, the basin's light leaves (tau 5 s), the drain pulls in a spiral; on, the light and the pour come back from the bulb
 function lightStep(dt){
   const off = lightsOff();
-  lamp += ((off ? 0 : 1) - lamp)*(1 - Math.exp(-dt/(off ? 0.35 : 0.08)));
+  lamp += ((off ? 0 : 1) - lamp)*(1 - Math.exp(-dt/0.8));   // the glow comes and goes the same way, softly
   pull += ((off ? 1 : 0) - pull)*(1 - Math.exp(-dt/(off ? 5 : 0.8)));
-  if (wasOff && !off) { refill = 1; lightR = 0; }     // switched on: the pour and the light start from the bulb
+  if (wasOff && !off) { refill = 1; lightR = 0; }     // switched on: the pour and the light start from the light
   wasOff = off;
   if (off) { lightAmt *= Math.exp(-dt/5); lightR = 0; refill = 0; }   // no lit circle while off: the basin's own light fades
   else { lightR += dt*0.16; if (lightR > 1.1) lightAmt = 1; refill *= Math.exp(-dt/7); }   // lightR past the basin: all lit
@@ -572,7 +566,7 @@ function reach(on){
   send(true);
 }
 canvas.addEventListener('pointermove', moveTo);
-const onBulb = () => LIGHT && SRC === 'web' && Math.hypot(hand.u - TAP[0], hand.v - TAP[1] - BULB.dy) < 1.8*BULB.r;   // on the web the bulb is a switch for this basin only (at the sink the lever is the tap): a click toggles it while the spring runs; with the spring's tap off it only clears the switch
+const onBulb = () => LIGHT && SRC === 'web' && Math.hypot(hand.u - TAP[0], hand.v - 0.5 - BULB.y) < 2.5*BULB.r;   // on the web the light is a switch for this basin only (at the sink the lever is the tap): a click toggles it while the spring runs; with the spring's tap off it only clears the switch
 canvas.addEventListener('pointerdown', (ev) => { moveTo(ev); if (onBulb()) { dark = live.tap && !dark; return; } popAt(hand.u, hand.v); try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} reach(true); });
 canvas.addEventListener('pointerup', (ev) => { reach(false); if (ev.pointerType !== 'mouse') hand.on = false; });
 canvas.addEventListener('pointercancel', () => { reach(false); hand.on = false; });
@@ -591,7 +585,7 @@ addEventListener('blur', () => { reach(false); if (lever) tap(true); if (plug) {
 const Q0 = 0.005, H = 1/SIM;                         // a slow pour: the water moves just enough to notice up close
 function step(dt){
   const now = performance.now(), fresh = !lightsOff() && live.tap && live.have && (IMG || now-live.lastNew < STALE());
-  water += ((fresh ? 1 : 0)-water)*(1-Math.exp(-dt/(fresh ? 1.6 : lightsOff() ? 2 : 10)));   // off: the pour slows over about ten seconds; switched off at the bulb, in two
+  water += ((fresh ? 1 : 0)-water)*(1-Math.exp(-dt/(fresh ? 1.6 : lightsOff() ? 2 : 10)));   // off: the pour slows over about ten seconds; switched off at the light, in two
   if (fresh && !lastWaterOn) flood = 1;              // it floods back
   lastWaterOn = fresh;
   left = water > 0.5 ? 1 : left*Math.exp(-dt/(lightsOff() ? 14 : 45));   // the water off: what is left runs out, slowly (the light off: in about half a minute)
@@ -681,7 +675,7 @@ function render(){
   gl.uniform2f(u.uCenter, view.cx*d, (view.h-view.cy)*d); gl.uniform2f(u.uRes, pw, ph); gl.uniform1f(u.uS, view.S*d);
   gl.uniform2f(u.uCursor, hand.x*d, (view.h-hand.y)*d); gl.uniform1f(u.uCursorOn, hand.on ? 1 : 0);
   gl.uniform2f(u.uTapQ, TAP[0]-0.5, TAP[1]-0.5); gl.uniform1f(u.uTime, simTime);
-  gl.uniform1f(u.uGlass, GLASS); gl.uniform1f(u.uHold, holdAmt); gl.uniform1f(u.uGrip, grip); gl.uniform1f(u.uWater, water); gl.uniform1f(u.uLight, LIGHT ? lightAmt : 1); gl.uniform1f(u.uLightR, LIGHT ? lightR : 9); gl.uniform2f(u.uBulbG, BULB.dy, BULB.r); gl.uniform1f(u.uLamp, lamp); gl.uniform1f(u.uBulb, LIGHT ? 1 : 0); gl.uniform1f(u.uPlug, plugAmt); gl.uniform1f(u.uDrip, drip);
+  gl.uniform1f(u.uGlass, GLASS); gl.uniform1f(u.uHold, holdAmt); gl.uniform1f(u.uGrip, grip); gl.uniform1f(u.uWater, water); gl.uniform1f(u.uLight, LIGHT ? lightAmt : 1); gl.uniform1f(u.uLightR, LIGHT ? lightR : 9); gl.uniform2f(u.uBulbG, BULB.y, BULB.r); gl.uniform1f(u.uLamp, lamp); gl.uniform1f(u.uBulb, LIGHT ? 1 : 0); gl.uniform1f(u.uPlug, plugAmt); gl.uniform1f(u.uDrip, drip);
   gl.uniform4fv(u['uRQ[0]'], RQ); gl.uniform1f(u.uRN, rn);
   draw(null);
 }
@@ -714,7 +708,7 @@ function frame(now){
 addEventListener('resize', layout);
 window.__snap = (q) => canvas.toDataURL('image/jpeg', q || 0.82);
 window.__basin = { get t(){ return simTime; }, get water(){ return water; }, get seq(){ return live.seq; }, get grip(){ return grip; }, get prompt(){ return live.prompt; }, get have(){ return live.have; }, get others(){ return net.remote.size; }, get net(){ return net.socks.filter((x) => x.open).length; },
-  light(on){ dark = !on; return lightsOff(); },   // the bulb's switch, for recordings
+  light(on){ dark = !on; return lightsOff(); },   // the light's switch, for recordings
   bench(n = 240){ const px = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) step(1/60); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0)/n; } };   // ms per simulation step, GPU included
 const nextFrame = params.has('snap') ? (f) => setTimeout(() => f(performance.now()), 16) : requestAnimationFrame;   // ?snap runs on timers, so stills render even off screen
 nextFrame(frame);
