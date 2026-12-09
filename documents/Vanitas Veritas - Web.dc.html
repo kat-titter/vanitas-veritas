@@ -223,7 +223,7 @@
             <div style="position:absolute; inset:0; background:#d9d9d9; clip-path:polygon(32% 4.8%, 69.8% 4.8%, 64% 9.6%, 38% 9.6%);"></div>
             <img src="assets/sink_top_cut.png" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain;">
             <div style="position:absolute; left:0; top:0; width:160px; height:120px; transform-origin:0 0; transform:matrix3d(0.963125,0,0,0, -0.074808,0.626467,0,-0.00066208, 0,0,1,0, 53.9,85.0,0,1); border-radius:3px; overflow:hidden; background:#000; box-shadow:0 0 0 2px rgba(14,14,16,.95), 0 0 0 3.5px rgba(236,238,240,.4);"><i data-corner="tl" style="position:absolute; left:0; top:0; width:0; height:0;"></i><i data-corner="tr" style="position:absolute; right:0; top:0; width:0; height:0;"></i><i data-corner="br" style="position:absolute; right:0; bottom:0; width:0; height:0;"></i><i data-corner="bl" style="position:absolute; left:0; bottom:0; width:0; height:0;"></i>
-              <img data-basinframe data-live="doc&amp;solo" src="assets/veritas_basin.webp" alt="veritas, recorded as it runs" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;"><video data-basinframe data-basinmirror muted playsinline autoplay aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; background:#000;"></video>
+              <img data-basinframe data-live src="assets/veritas_basin.webp" alt="veritas, recorded as it runs" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;"><video data-basinframe data-basinmirror muted playsinline autoplay aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; background:#000;"></video>
               <div style="position:absolute; inset:0; box-shadow:inset 0 0 12px rgba(0,0,0,.7); background:linear-gradient(160deg, rgba(255,255,255,.14), rgba(255,255,255,0) 42%);"></div>
             </div>
           </div>
@@ -692,9 +692,11 @@ class Component extends DCLogic {
 (() => {
   const SRC = '/veritas/sync.html?doc';
   const mirrored = (v, c) => { const tr = v.srcObject && v.srcObject.getVideoTracks()[0]; return v._cv === c && tr && tr.readyState === 'live'; };   // a rebuilt frame or video starts a new stream
+  // attach(f): if the frame is veritas and can pour, show it in the window and stream its canvas to the drawing's screen; false otherwise
   const attach = (f) => {
     let d = null; try { d = f.contentDocument; } catch (e) {}
     if (!d || !d.head || !d.querySelector('canvas') || d.body.classList.contains('nogpu')) return false;   // not veritas (another host, a 404) or no WebGL2 to pour with: the recording stays; true once it is
+    if (f.style.display !== 'block') { f.style.display = 'block'; if (f.previousElementSibling) f.previousElementSibling.style.display = 'none'; }   // veritas is pouring: the window shows it
     const c = d.querySelector('canvas'), v = document.querySelector('video[data-basinmirror]');
     if (c && v && c.captureStream && !mirrored(v, c)) { v._cv = c; v.srcObject = c.captureStream(30); v.play().catch(() => {}); v.style.display = 'block'; if (v.previousElementSibling) v.previousElementSibling.style.display = 'none'; }
     return true;
@@ -702,11 +704,11 @@ class Component extends DCLogic {
   const tick = () => {                               // the page renders its sections late and may rebuild them: look again each second
     const f = document.querySelector('iframe[data-basinbig]'); if (!f) return;
     if (!f.dataset.on) { f.dataset.on = '1';
-      f.addEventListener('load', () => { if (!attach(f)) return; f.style.display = 'block'; if (f.previousElementSibling) f.previousElementSibling.style.display = 'none'; });
+      f.addEventListener('load', () => attach(f));
       f.src = SRC; }
     attach(f);
   };
-  tick(); setInterval(tick, 1000);
+  tick(); setInterval(tick, 1000);   // polled, not once: the page's renderer may rebuild the frame or the video after load
 })();
 </script>
 <script>
@@ -719,7 +721,8 @@ class Component extends DCLogic {
     if (!box || !big || !svg || !tl || !tr || !bl || !br) return;
     const b = box.getBoundingClientRect(), at = (el) => { const r = el.getBoundingClientRect(); return [r.left - b.left, r.top - b.top]; };
     const sL = at(bl), sR = at(br), cw = b.width, mid = (sL[0] + sR[0]) / 2;
-    const W = cw < 640 ? cw : Math.round(cw * 0.7), left = Math.max(0, Math.min(cw - W, Math.round(mid - W / 2)));
+    const PHONE_MAX_PX = 640, WINDOW_SHARE = 0.7;   // under 640 px the window takes the column; above, 70% of it, enough to be the largest thing in the figure
+    const W = cw < PHONE_MAX_PX ? cw : Math.round(cw * WINDOW_SHARE), left = Math.max(0, Math.min(cw - W, Math.round(mid - W / 2)));
     [q('.vv-verlabel'), big, q('[data-promptline]')].forEach((el) => { if (el) { el.style.width = W + 'px'; el.style.marginLeft = left + 'px'; } });
     const g = big.getBoundingClientRect(), BL = [g.left - b.left, g.top - b.top], BR = [g.right - b.left, g.top - b.top];
     if (g.width < 40 || sR[0] - sL[0] < 4) return;   // a frame mid-render: draw on the next pass
@@ -728,7 +731,7 @@ class Component extends DCLogic {
     const zx = q('[data-zoomx]'), a = at(tl), c = at(tr), w = Math.hypot(c[0] - a[0], c[1] - a[1]);   // the screen's top edge in the drawing
     if (zx && w > 4) { zx.textContent = '× ' + (g.width / w).toFixed(1); zx.style.left = ((BR[0] + sR[0]) / 2 + 10) + 'px'; zx.style.top = ((BR[1] + sR[1]) / 2 - 8) + 'px'; }
   };
-  addEventListener('resize', draw); setInterval(draw, 500); draw();
+  addEventListener('resize', draw); setInterval(draw, 500); draw();   // polled: sections render late and may be rebuilt
 })();
 </script>
 <script>
@@ -742,7 +745,7 @@ class Component extends DCLogic {
   const tick = async () => {
     let w = null; try { const f = document.querySelector('iframe[data-basinbig]'); w = f && f.contentDocument && f.contentDocument.getElementById('water'); } catch (e) {}
     const now = w && w.textContent.trim();
-    if (now && now !== 'water = None') { set(now); return; }   // what veritas says is in the water: a live dream, or its reservoir
+    if (now && now !== 'water = None') { set(now); return; }   // 'water = None' is sync.html's dry line (#water's starting text)   // what veritas says is in the water: a live dream, or its reservoir
     set(caps[k++ % caps.length]);
   };
   tick(); setInterval(tick, 4000);
