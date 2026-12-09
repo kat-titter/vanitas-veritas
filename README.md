@@ -4,7 +4,7 @@
 
 Three documents, each linking the others:
 
-- [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html): the piece, [how the water is made](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html#basin), the price; print it for a submission
+- [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html): the piece, [how the water is poured](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html#basin), the price; print it for a submission
 - [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html): why the piece is this way and how it works underneath, with sources; texts and a rider for hosts as an appendix
 
 The water itself, live: [**veritas**](https://kat-titter.github.io/veritas/).
