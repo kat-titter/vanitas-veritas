@@ -413,7 +413,8 @@ const live = { A:frameTex(), B:frameTex(), mix:1, every:2, seq:null, lastNew:-1e
   springAt:-1e9, springStale:20000 };   // lastNew counts stored frames too; springAt (its last frame, or an answer with the tap shut) and springStale (its own cadence) are the spring's alone
 let dark = false, wasOff = false, lamp = 1, lightAmt = 1, lightR = 9, refill = 0, pull = 0;            // dark: the light switched off here (on the web, a click on it); lamp: the glow at the tap; lightAmt: the light left in the basin; lightR: the lit circle spreading from the light when it comes back; refill: the pour from the light after it does; pull: the drain's spiral while it is off
 const lightsOff = () => LIGHT && (dark || !live.tap);
-const BULB = { y:BY, r:0.030*0.86 };                 // the light at the tap: centred on the basin's top edge, the drain hole's radius (RD*0.86); a touch within 2.5 r switches it
+const BULB = { r:0.030*0.86 };                       // the light at the tap: the drain hole's radius (RD*0.86); a touch within 2.5 r switches it
+const bulbY = () => Math.min(BY, view.cy/view.S);   // centred on the basin's top edge, or on the window's top where the basin fills past it
 // the light, one step: off, the glow at the tap fades, the basin's light leaves (tau 5 s), the drain pulls in a spiral; on, the light and the pour come back from the bulb
 function lightStep(dt){
   const off = lightsOff();
@@ -602,7 +603,7 @@ function reach(on){
   send(true);
 }
 canvas.addEventListener('pointermove', moveTo);
-const onBulb = () => LIGHT && SRC === 'web' && Math.hypot(hand.u - TAP[0], hand.v - 0.5 - BULB.y) < 2.5*BULB.r;   // on the web the light is a switch for this basin only (at the sink the lever is the tap): a click toggles it while the spring runs; with the spring's tap off it only clears the switch
+const onBulb = () => LIGHT && SRC === 'web' && Math.hypot(hand.u - TAP[0], hand.v - 0.5 - bulbY()) < 2.5*BULB.r;   // on the web the light is a switch for this basin only (at the sink the lever is the tap): a click toggles it while the spring runs; with the spring's tap off it only clears the switch
 canvas.addEventListener('pointerdown', (ev) => { moveTo(ev); if (onBulb()) { dark = live.tap && !dark; return; } popAt(hand.u, hand.v); try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} reach(true); });
 canvas.addEventListener('pointerup', (ev) => { reach(false); if (ev.pointerType !== 'mouse') hand.on = false; });
 canvas.addEventListener('pointercancel', () => { reach(false); hand.on = false; });
@@ -711,7 +712,7 @@ function render(){
   gl.uniform2f(u.uCenter, view.cx*d, (view.h-view.cy)*d); gl.uniform2f(u.uRes, pw, ph); gl.uniform1f(u.uS, view.S*d);
   gl.uniform2f(u.uCursor, hand.x*d, (view.h-hand.y)*d); gl.uniform1f(u.uCursorOn, hand.on ? 1 : 0);
   gl.uniform2f(u.uTapQ, TAP[0]-0.5, TAP[1]-0.5); gl.uniform1f(u.uTime, simTime);
-  gl.uniform1f(u.uGlass, GLASS); gl.uniform1f(u.uHold, holdAmt); gl.uniform1f(u.uGrip, grip); gl.uniform1f(u.uWater, water); gl.uniform1f(u.uLight, LIGHT ? lightAmt : 1); gl.uniform1f(u.uLightR, LIGHT ? lightR : 9); gl.uniform2f(u.uBulbG, BULB.y, BULB.r); gl.uniform1f(u.uLamp, lamp); gl.uniform1f(u.uBulb, LIGHT ? 1 : 0); gl.uniform1f(u.uPlug, plugAmt); gl.uniform1f(u.uDrip, drip);
+  gl.uniform1f(u.uGlass, GLASS); gl.uniform1f(u.uHold, holdAmt); gl.uniform1f(u.uGrip, grip); gl.uniform1f(u.uWater, water); gl.uniform1f(u.uLight, LIGHT ? lightAmt : 1); gl.uniform1f(u.uLightR, LIGHT ? lightR : 9); gl.uniform2f(u.uBulbG, bulbY(), BULB.r); gl.uniform1f(u.uLamp, lamp); gl.uniform1f(u.uBulb, LIGHT ? 1 : 0); gl.uniform1f(u.uPlug, plugAmt); gl.uniform1f(u.uDrip, drip);
   gl.uniform4fv(u['uRQ[0]'], RQ); gl.uniform1f(u.uRN, rn);
   draw(null);
 }
