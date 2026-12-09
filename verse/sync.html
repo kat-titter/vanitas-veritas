@@ -347,7 +347,7 @@ void main(){
     // the light at the tap: what pours is light. A lit disc on the basin's top edge, the drain's size and edge, glowing into the water: light where the drain is dark. Off, it fades the same way
     { vec2 lq = q-vec2(uTapQ.x, uBulbG.x); float lr = length(lq);
       float disc = smoothstep(uBulbG.y*1.04, uBulbG.y*0.86, lr);                          // the drain's twin: a disc with the same clean edge
-      b = mix(b, vec3(1.0, 0.92, 0.80)*1.25, disc*uLamp*uBulb);
+      b = mix(b, mix(b*0.12, vec3(1.0, 0.92, 0.80)*1.25, uLamp), disc*uBulb);           // lit, a warm disc; off, dark like its twin the drain: no glow left at the tap
       b += vec3(1.0, 0.88, 0.72)*uLamp*uBulb*(0.30*exp(-pow((lr-uBulbG.y)/(uBulbG.y*0.5), 2.))*(1.-disc) + 0.14*exp(-lr*lr/(9.*uBulbG.y*uBulbG.y))); }   // and its light on the water
     b = mix(b, b/(b + max(TONE_K, 1e-3))*(1. + TONE_K), TONE_ON);                 // tone: the light rolls off and the shade opens up, so the fresh pour is no bright wedge (k 0: as before)
     col = mix(col, b, smoothstep(0.002, -0.006, sd));
@@ -418,7 +418,7 @@ const bulbY = () => Math.min(BY, view.cy/view.S);   // centred on the basin's to
 // the light, one step: off, the glow at the tap fades, the basin's light leaves (tau 5 s), the drain pulls in a spiral; on, the light and the pour come back from the bulb
 function lightStep(dt){
   const off = lightsOff();
-  lamp += ((off ? 0 : 1) - lamp)*(1 - Math.exp(-dt/0.8));   // the glow comes and goes the same way, softly
+  lamp += ((off ? 0 : 1) - lamp)*(1 - Math.exp(-dt/0.05));  // a switch: the light at the tap snaps on and off (about 0.15 s), the same both ways
   pull += ((off ? 1 : 0) - pull)*(1 - Math.exp(-dt/(off ? 5 : 0.8)));
   if (wasOff && !off) { refill = 1; lightR = 0; }     // switched on: the pour and the light start from the light
   wasOff = off;
