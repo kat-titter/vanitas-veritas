@@ -25,7 +25,7 @@
 #                                               (SPRING_POINTER=0: don't)
 #   --lan                                       let the sink on the same network drink (binds 0.0.0.0)
 #   --inbox DIR                                 take Midjourney images from DIR instead of source/mj_inbox/
-# At vanitas, veritas runs with ?sink&camera&key=<spring_feed/key>. The camera in the print sends a frame every 2 s; when it holds a face,
+# Unused since 8 Dec 2026: the sink as built has no camera, and veritas runs with ?sink&key=<spring_feed/key>. With ?camera added, a camera sends a frame every 2 s; when it holds a face,
 # that face is the omni reference for the dreams (IP-Adapter, the open-model way to do Midjourney's --oref): the walk cuts to a dream of them
 # at once, and keeps dreaming them while they stay. Faces are found, made silver, used in memory, never written to disk.
 import argparse, glob, hashlib, html, http.server, io, itertools, json, math, os, queue, random, re, secrets, sys, threading, time
