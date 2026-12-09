@@ -35,8 +35,9 @@ cache — just re-run `loop_render.py`.
 ## Knobs
 
 - `loop_dream.py`: `ORDER` (loop order, sorted-index list), `M` (frames/gap →
-  speed/length), `D` (anchors/segment), `LOW_STR`/`HIGH_STR`, the prompt, palette
-  + grade constants (`COOL`, `GOLD_TONE`, `CONTRAST`, …). Current final order:
+  speed/length), `D` (anchors/segment), `LOW_STR`/`HIGH_STR`, the prompt. Palette
+  + grade constants (`COOL`, `GOLD_TONE`, `CONTRAST`, …) live in `code/harmonize.py`,
+  shared with the spring. Current final order:
   `[0,1,4,3,2,7,6,5]`.
 - `loop_render.py`: `M` (default 190 ≈ 8:30 loop), output naming via argv.
 - Fast loop-**order** iteration without the full render: `code/order_preview.py`

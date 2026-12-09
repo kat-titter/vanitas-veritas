@@ -6,7 +6,6 @@ source/
 code/models/
 *.pt
 *.log
-.progress
 .DS_Store
 __pycache__/
 *.pyc
@@ -16,6 +15,14 @@ verse/_archive/
 code/archive/
 verse/HANDOFF.md
 _review/
+currents_2027/
+synkhole/
+.venv/
+verse/sink_cycle.html
+verse/strategy.html
+verse/study/
+verse/*.webm
+verse/*.mp4
 
 # private: the build guide (kept locally in documents/_private/, out of the public site)
 documents/_private/

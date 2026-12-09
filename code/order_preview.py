@@ -53,7 +53,6 @@ def enc(p): return V.enc(Image.open(p).convert("RGB").resize((W,H),Image.LANCZOS
 srcs=sorted(glob.glob(os.path.join(SRC,"*.png")))
 print("source frames:",len(srcs))
 src_lat=[enc(p) for p in srcs]
-D=np.load("/tmp/distmat.npy") if os.path.exists("/tmp/distmat.npy") else None
 
 def render(order,name):
     lat=[src_lat[i] for i in order]; K=len(lat)
@@ -69,8 +68,7 @@ def render(order,name):
             proc.stdin.write(fr.tobytes())
             if device=="mps":torch.mps.empty_cache()
     proc.stdin.close();proc.wait()
-    cost=sum(D[order[k],order[(k+1)%K]] for k in range(K)) if D is not None else -1
-    print(f"  wrote {out}  | order {order} | smoothness-cost {cost:.0f} (lower=smoother)")
+    print(f"  wrote {out}  | order {order}")
 
 if len(sys.argv)>1:
     order=[int(x) for x in sys.argv[1:]]; render(order,"custom")

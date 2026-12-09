@@ -16,7 +16,7 @@ unknown = sorted(x for x in args if x not in ('--committed', '--push') and not x
 if unknown: sys.exit(f'unknown option(s): {" ".join(unknown)} (the folder goes as --dest=<folder>); nothing written')
 dest = next((x.split('=', 1)[1] for x in args if x.startswith('--dest=')), '')
 if dest and '--push' in args: sys.exit('--push publishes to the site\'s main: use it from the main checkout only, never with --dest (open a pull request from that branch instead); nothing written')
-DEST = pathlib.Path(dest or pathlib.Path.home() / 'Claude/Projects/veritas').expanduser()   # --dest=<folder>: another checkout of the site, e.g. a branch for a pull request (never pushed from here)
+DEST = pathlib.Path(dest or HERE.parent.parent / 'veritas').expanduser()   # the site's checkout beside this repo; --dest=<folder>: another checkout, e.g. a branch for a pull request (never pushed from here)
 
 FRAME = re.compile(r'^[\w.-]+\.jpg$')                 # the page's own rule for a stored frame (verse/sync.html, the reservoir section)
 def reservoir():                                      # the stored dreams the web basin pours while the spring sleeps: checked here, never built here.
@@ -33,9 +33,6 @@ def read(name, committed=False):
     if committed:
         return subprocess.run(['git', 'show', f'HEAD:verse/{name}'], cwd=HERE, capture_output=True, text=True, check=True).stdout
     return (HERE / name).read_text()
-
-def rehome(html):
-    return html
 
 C = '--committed' in args
 pages = {'index.html': read('sync.html', C), 'blackpaper.html': read('blackpaper.html', C)}
@@ -59,7 +56,7 @@ def preview(html, name):                      # the picture a shared link unfurl
     return html.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + tags, 1)
 
 for name, html in pages.items():
-    (DEST / name).write_text(preview(rehome(html) if name != 'index.html' else html, name))
+    (DEST / name).write_text(preview(html, name))
 (DEST / '.nojekyll').write_text('')
 (DEST / 'README.md').write_text("""# vanitas_veritas
 

@@ -1,66 +1,61 @@
 #!/usr/bin/env python3
-"""
-harmonize — unify warmth/contrast/palette across the whole image set
-(8 veritas frames + the 2 self-portraits) so they read as one cohesive body.
+# The grade, in one home: the palette lock every picture of the piece wears. Luminance becomes a cool monochrome, and a gold-orange
+# comes back only where the source was warm (red above blue); then a contrast S-curve and deep blacks.
+#   harmonize(img)    the spring's grade (sink.py), on every frame it pours; the eight stills were graded with it too
+#   grade_color(x)    the 2026 loop's grade (loop_dream.py, loop_render.py): a faint softness and a wet sheen first, then the lock
+#   vignette, grain   the loop's finish, at the size it is applied (640 x 480 in loop_dream, 2560 x 1920 after Real-ESRGAN in loop_render)
+import numpy as np
+from PIL import Image
 
-Same palette-lock logic as the render grade: luminance -> cool monochrome base,
-with goldish-orange re-introduced only where the SOURCE was warm. Plus a contrast
-S-curve. Tunables at top. Writes a contact sheet for judging cohesion, and a
-before/after for the two portraits (which change most).
-"""
-import os, glob, numpy as np
-from PIL import Image, ImageDraw
+COOL = (0.93, 0.98, 1.09)        # the cool, slightly blue tint of the monochrome base
+GOLD_TONE = (1.22, 0.80, 0.30)   # the gold-orange of the warm accents
+WARM_SCALE = 40.0                # red minus blue above this in the source: the full gold accent
+CONTRAST = 1.30                  # S-curve steepness (above 1: more contrast)
+BLACK_GAMMA = 1.18               # deepens the blacks
+GAIN = 1.05
+SOFT_W, SOFT_SIGMA = 0.10, 2.2   # the loop's faint dream softness: how much, and its blur radius in pixels at 640 x 480
+GLOSS_W, GLOSS_SIGMA = 0.55, 6   # the bloom on its brightest highlights (a wet sheen): how much, and how far it spreads
+GLOSS_FLOOR = 205                # only levels above this bloom: the speculars, not the skin of the picture
 
-HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
-SRC=os.path.join(ROOT,"source")
+def _warmth(x):                  # where the source is warm: the gold mask, 0..1
+    return np.clip((x[..., 0:1] - x[..., 2:3])/WARM_SCALE, 0, 1)
 
-# ---- harmonization grade tunables ----
-COOL       = (0.93, 0.98, 1.09)   # cool/blue tint of the monochrome base
-GOLD_TONE  = (1.22, 0.80, 0.30)   # goldish-orange for warm accents
-WARM_SCALE = 40.0                 # source R-B above this => full gold accent
-CONTRAST   = 1.30                 # S-curve steepness (>1 = more contrast)
-BLACK_GAMMA= 1.18                 # deepen blacks
-GAIN       = 1.05
+def _lock(x, warm):              # cool monochrome base, gold only where the source was warm
+    lum = 0.299*x[..., 0:1] + 0.587*x[..., 1:2] + 0.114*x[..., 2:3]
+    return (1 - warm)*(lum*np.array(COOL)) + warm*(lum*np.array(GOLD_TONE))
+
+def _s_curve(n):                 # n in 0..1
+    return 1/(1 + np.exp(-CONTRAST*4*(n - 0.5)))
 
 def harmonize(img):
-    x=np.asarray(img.convert("RGB"),np.float32)
-    warm=np.clip((x[...,0:1]-x[...,2:3])/WARM_SCALE,0,1)          # source warmth -> gold mask
-    lum=0.299*x[...,0:1]+0.587*x[...,1:2]+0.114*x[...,2:3]
-    x=(1-warm)*(lum*np.array(COOL))+warm*(lum*np.array(GOLD_TONE))# cool base + gold accent
-    n=np.clip(x/255,0,1)
-    n=1/(1+np.exp(-CONTRAST*4*(n-0.5)))                          # contrast S-curve
-    n=n**BLACK_GAMMA*GAIN                                         # deepen blacks
-    return Image.fromarray(np.clip(n,0,1).astype(np.float32).__mul__(255).astype(np.uint8))
+    """A picture in, the same picture graded: the lock, the S-curve, then deep blacks."""
+    x = np.asarray(img.convert('RGB'), np.float32)
+    n = _s_curve(np.clip(_lock(x, _warmth(x))/255, 0, 1))**BLACK_GAMMA*GAIN
+    return Image.fromarray((np.clip(n, 0, 1).astype(np.float32)*255).astype(np.uint8))
 
-if __name__=="__main__":
-    veritas=sorted(glob.glob(os.path.join(SRC,"veritas","*.png")))
-    real=os.path.join(SRC,"IMG_6975.jpeg")
-    mirror=glob.glob(os.path.join(SRC,"*wash_your_hands*.png"))[0]
-    allimgs=veritas+[real,mirror]
-    labels=[f"v{i}" for i in range(len(veritas))]+["SELF real","SELF mirror"]
+def grade_color(x):
+    """HxWx3 float 0..255 in and out: softness and sheen, deep blacks, then the lock and the S-curve (the loop's order)."""
+    from scipy.ndimage import gaussian_filter              # the loop scripts have scipy; the spring needs only harmonize
+    warm = _warmth(x)                                       # read from the source, before the grade moves the colours
+    x = (1 - SOFT_W)*x + SOFT_W*gaussian_filter(x, (SOFT_SIGMA, SOFT_SIGMA, 0))
+    bloom = GLOSS_W*gaussian_filter(np.clip(x - GLOSS_FLOOR, 0, None), (GLOSS_SIGMA, GLOSS_SIGMA, 0))
+    x = 255 - (255 - x)*(255 - bloom)/255
+    x = np.clip(np.clip(x/255, 0, 1)**BLACK_GAMMA*GAIN, 0, 1)*255
+    return (_s_curve(np.clip(_lock(x, warm)/255, 0, 1))*255).astype(np.float32)
 
-    # cohesion contact sheet (all harmonized together)
-    cell=(240,180); cols=5; rows=2; pad=18
-    sheet=Image.new("RGB",(cols*cell[0],rows*(cell[1]+pad)),"black"); d=ImageDraw.Draw(sheet)
-    for i,(f,lab) in enumerate(zip(allimgs,labels)):
-        h=harmonize(Image.open(f)).resize(cell)
-        x=(i%cols)*cell[0]; y=(i//cols)*(cell[1]+pad)+pad
-        sheet.paste(h,(x,y)); d.text((x+4,y-15),lab,fill="gold")
-    sheet.save("/tmp/harmonized_set.png")
+def vignette(w, h, strength=0.28):
+    """A grime vignette: 1 in the middle, darker toward the corners, as an HxWx1 multiplier."""
+    yy, xx = np.mgrid[0:h, 0:w]; r = np.sqrt(((xx - w/2)/(w/2))**2 + ((yy - h/2)/(h/2))**2)
+    return (1 - strength*np.clip(r - 0.55, 0, None)/0.65)[..., None]
 
-    # before/after for the two portraits
-    ba=Image.new("RGB",(cell[0]*2,(cell[1]+pad)*2),"black"); d=ImageDraw.Draw(ba)
-    for r,(f,lab) in enumerate([(real,"real"),(mirror,"mirror")]):
-        ba.paste(Image.open(f).convert("RGB").resize(cell),(0,r*(cell[1]+pad)+pad))
-        ba.paste(harmonize(Image.open(f)).resize(cell),(cell[0],r*(cell[1]+pad)+pad))
-        d.text((4,r*(cell[1]+pad)+2),f"{lab}: BEFORE  |  AFTER",fill="gold")
-    ba.save("/tmp/harmonize_portraits_ba.png")
-    print("wrote /tmp/harmonized_set.png and /tmp/harmonize_portraits_ba.png")
+def grain(w, h, amount=4.0):
+    """A fixed fine grain (the same every frame), HxWx3."""
+    return np.random.default_rng(0).normal(0, amount, (h, w, 3))
 
-    # --- save FULL-RES harmonized versions (the modification, persisted) ---
-    outdir=os.path.join(SRC,"harmonized"); os.makedirs(outdir,exist_ok=True)
-    for f in allimgs:
-        h=harmonize(Image.open(f))
-        base=os.path.splitext(os.path.basename(f))[0]+"_harmonized.png"
-        h.save(os.path.join(outdir,base))
-    print(f"saved {len(allimgs)} full-res harmonized images -> {outdir}")
+if __name__ == '__main__':      # python3 code/harmonize.py: the grade still gives the output the piece was made with
+    import hashlib
+    x = np.random.default_rng(1).integers(0, 256, (48, 64, 3), dtype=np.uint8)
+    got = (hashlib.sha1(np.asarray(harmonize(Image.fromarray(x))).tobytes()).hexdigest()[:12],
+           hashlib.sha1(grade_color(x.astype(np.float32)).tobytes()).hexdigest()[:12])
+    assert got == ('4a6bc33ed054', '0fef215cc81e'), f'the grade changed: {got}'
+    print('grade unchanged: harmonize and grade_color match the pinned output')
