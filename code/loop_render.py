@@ -10,46 +10,25 @@ Grade order is split so the "clean + dirty" texture survives super-res:
     colour grade @640  ->  ESRGAN 4x  ->  grain + vignette @2560
 """
 import os, sys, time, subprocess, torch, numpy as np
-from PIL import Image
-from scipy.ndimage import gaussian_filter
 from diffusers import AutoencoderKL
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from latent import catmull                       # shared with the spring
 from upscale import esrgan_gpu                   # Real-ESRGAN x4, fp16 on the GPU
+from harmonize import grade_color, vignette, grain   # the palette lock, one home for every script
 
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
 CACHE=os.path.join(HERE,"anchors_final.pt")
 OUT=os.path.join(ROOT,"video","veritas_loop_v45_"+( "4k" if len(sys.argv)<=2 else sys.argv[2])+".mp4")
-PROG=os.path.join(ROOT,"_archive",".prog_sr")
+PROG=os.path.splitext(OUT)[0]+".progress"        # how far, and the time left, beside the video
+os.makedirs(os.path.dirname(OUT),exist_ok=True)  # video/ is local only: a fresh clone has none
 MODEL="stable-diffusion-v1-5/stable-diffusion-v1-5"
 device="mps"
 M=int(sys.argv[1]) if len(sys.argv)>1 else 190     # frames/gap (M=19 -> 10% preview)
-_TAG=sys.argv[2] if len(sys.argv)>2 else "4k"
 FPS=12; DEC_BATCH=4
 W,H=640,480; OW,OH=W*4,H*4            # 2560 x 1920
 
-# colour grade (pre-ESRGAN) — matches harmonized look, NO grain/vignette yet
-SOFT_W=0.10; GLOSS_W=0.55; BLACK_GAMMA=1.18; GAIN=1.05; CONTRAST=1.30
-COOL=(0.93,0.98,1.09); GOLD_TONE=(1.22,0.80,0.30); WARM_SCALE=40.0
-# finish (post-ESRGAN, full res)
-GRAIN=4.0; VIG_STR=0.28
-
-
-def grade_color(x):                    # x: HxWx3 float 0..255 (640x480)
-    warm=np.clip((x[...,0:1]-x[...,2:3])/WARM_SCALE,0,1)
-    x=(1-SOFT_W)*x+SOFT_W*gaussian_filter(x,(2.2,2.2,0))
-    hi=np.clip(x-205,0,None); bloom=GLOSS_W*gaussian_filter(hi,(6,6,0))
-    x=255-(255-x)*(255-bloom)/255
-    n=np.clip(x/255,0,1)**BLACK_GAMMA*GAIN; x=np.clip(n,0,1)*255
-    lum=0.299*x[...,0:1]+0.587*x[...,1:2]+0.114*x[...,2:3]
-    x=(1-warm)*(lum*np.array(COOL))+warm*(lum*np.array(GOLD_TONE))
-    n=np.clip(x/255,0,1); x=(1/(1+np.exp(-CONTRAST*4*(n-0.5))))*255
-    return np.clip(x,0,255).astype(np.float32)
-
-# full-res finish layers (precomputed once)
-_yy,_xx=np.mgrid[0:OH,0:OW]; _r=np.sqrt(((_xx-OW/2)/(OW/2))**2+((_yy-OH/2)/(OH/2))**2)
-VIG=(1-VIG_STR*np.clip(_r-0.55,0,None)/0.65)[...,None]
-GRAIN_HI=np.random.default_rng(0).normal(0,GRAIN,(OH,OW,3))
+# the finish at full size, after the upscale, so the grain stays fine (precomputed once)
+VIG, GRAIN_HI = vignette(OW, OH), grain(OW, OH)
 def grade_finish(x):                   # x: OHxOWx3 float 0..255
     return np.clip(x*VIG+GRAIN_HI,0,255).astype(np.uint8)
 
@@ -92,7 +71,6 @@ for b0 in range(0,len(specs),DEC_BATCH):
         col=grade_color(frame640)
         hi=esrgan(col)
         out=grade_finish(hi)
-        if idx==0: Image.fromarray(out).save("/tmp/sr_frame0.png")   # debug: inspect first frame
         proc.stdin.write(out.tobytes())
         torch.mps.empty_cache()
         idx+=1

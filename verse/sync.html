@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>veritas</title>
+<!-- source: https://github.com/kat-titter/vanitas-veritas (code and words 100% AI, written by Claude Code; the picks are the artist's) -->
+<link rel="code-repository" href="https://github.com/kat-titter/vanitas-veritas">
 <link rel="icon" href="data:,">
 <meta name="description" content="veritas: the web half of vanitas_veritas, one water with vanitas, the sink. The water is a machine, dreaming. Reach in, and it slips away.">
 <style>
@@ -237,6 +239,8 @@ uniform float uS, uTime, uCursorOn, uHold, uGrip, uWater, uPlug, uDrip, uGlass;
 uniform vec4 uRQ[4]; uniform float uRN;          // other hands: where (basin units), grip, and 1 if the hand is at the sink
 uniform vec4 uBub[16]; uniform float uBs[16];       // uBs: each bubble's own seed, for its wobble and the way it tears                              // soap bubbles on the water: centre, radius, how present (they swell slowly, then pop)
 const vec3 BONE = vec3(0.95,0.91,0.82);
+const float W2 = 0.14, W3 = 0.08, W5 = 0.05;   // a bubble's wobble: its 2-, 3- and 5-lobed amplitudes
+const float T_REACH = 1.66;                    // in wobbled radii, the farthest any ring or rim term below reaches (the pop ring ends by t 1.58)
 float caustic(vec2 p, float t){                 // light focused by the moving surface: a slow net, brightest where the dream is
   vec2 i = p; float c = 1.;
   for (int n = 0; n < 4; n++) { float tt = t*(1. - 3.5/float(n + 1));
@@ -257,8 +261,10 @@ void main(){
     { float rl = length(ql); ql += ql/max(rl, 1e-4)*0.00085/max(rl, RD*0.9); }    // light bent round the hole
     float rimL = 0., film = 0., men = 0.;                                                   // through a bubble the dream swells and bends: you see a form, barely
     for (int i = 0; i < 16; i++) { vec4 bb = uBub[i]; if (bb.z <= 0.) continue;
-      vec2 dq = ql-bb.xy; float an = atan(dq.y, dq.x), sd_ = uBs[i];
-      float wob = 1. + 0.14*sin(2.*an + sd_*6.3 + uTime*0.55) + 0.08*sin(3.*an + sd_*17. - uTime*0.4) + 0.05*sin(5.*an + sd_*29. + uTime*0.9);   // never round: a glob that wobbles
+      vec2 dq = ql-bb.xy; float reach = (1. + W2 + W3 + W5)*T_REACH*bb.z;   // the widest the wobbling glob and its rings can be
+      if (dot(dq, dq) > reach*reach) continue;                                // past it no term below adds anything: skip the trig
+      float an = atan(dq.y, dq.x), sd_ = uBs[i];
+      float wob = 1. + W2*sin(2.*an + sd_*6.3 + uTime*0.55) + W3*sin(3.*an + sd_*17. - uTime*0.4) + W5*sin(5.*an + sd_*29. + uTime*0.9);   // never round: a glob that wobbles
       float t = length(dq)/(bb.z*wob);
       if (bb.w < 0.) {                                                            // popping as goo: the skin sags, oozes out in a few thick strands, and melts back into the water
         float k = -bb.w, gone = 1. - k, ease = gone*gone*(3. - 2.*gone);          // slow to start, slow to finish
@@ -292,7 +298,7 @@ void main(){
     vec3 glow = vec3(0.);
     for (int k = 0; k < 8; k++) { float a = float(k)*0.7854+0.3; glow += texture(uDye, p+0.034*vec2(cos(a),sin(a))).rgb; }
     float lit = 1., seam = 1., glass = 0.;
-    float bowl = mix(0.32,1.,smoothstep(0.,-0.07,sd))*(1.+0.12*dot(q/B, normalize(vec2(-0.6,0.8))));   // the water lies below the steel: its edge falls into shadow
+    float bowl = mix(mix(0.32, 0.6, TONE_ON),1.,smoothstep(0.,-0.07,sd))*(1.+0.12*dot(q/B, normalize(vec2(-0.6,0.8))));   // the water lies below the steel: its edge falls into shadow
     vec3 b = vec3(0.0012,0.0013,0.0016) + c*lit*seam*bowl + BONE*glass*(0.006+0.05*lum(c)) + glow/8.*0.04*lit*L;
     b += BONE*0.10*caustic(ql*7. + 23., uTime*0.22)*(0.25 + lum(c))*smoothstep(0.,-0.05,sd)*L;   // light through moving water
     b *= 1. - 0.38*min(men, 1.)*L;                                                    // the bubbles live in the water: shadowed where it curves, lit only where the dream is
@@ -321,12 +327,13 @@ void main(){
       vec3 brass = vec3(0.55,0.40,0.22)*(0.55+0.45*dot(normalize(vec3(q, 0.04)), normalize(vec3(-0.5,0.6,0.6))));
       b = mix(b, brass*0.8, disc*uPlug);
 }
+    b = mix(b, b/(b + max(TONE_K, 1e-3))*(1. + TONE_K), TONE_ON);                 // tone: the light rolls off and the shade opens up, so the fresh pour is no bright wedge (k 0: as before)
     col = mix(col, b, smoothstep(0.002, -0.006, sd));
   }
   // rim: one quiet hairline, catching the light on the upper left
   float sd2 = sdBox(q);
   vec2 sc = gl_FragCoord.xy/uRes-0.5;
-  col *= 1.-0.75*dot(sc,sc);
+  col *= 1.-mix(0.75, 0.4, TONE_ON)*dot(sc,sc);              // a gentler fall-off to the corners with the tone on
   float lip = smoothstep(aa, 0., sd2 - 0.009)*smoothstep(-aa, 0., sd2);                 // the sink's steel lip, a few pixels wide
   float sheen = 0.35 + 0.65*max(0., dot(normalize(q/B+1e-4), normalize(vec2(-0.6,0.8))));
   vec3 steel = vec3(0.10,0.105,0.11)*(0.7 + 0.6*sheen) + BONE*0.10*sheen*smoothstep(0.009, 0.0, abs(sd2 - 0.0012)/0.0012*0.009);
@@ -336,7 +343,8 @@ void main(){
 };
 
 function program(name){
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  const TONE = Math.max(0, +(new URLSearchParams(location.search).get('tone') ?? 0.8) || 0);   // ?tone=0: the old, harder light
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src.replace(/TONE_K/g, TONE.toFixed(3)).replace(/TONE_ON/g, TONE > 0 ? '1.' : '0.')); gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(name+': '+gl.getShaderInfoLog(s)); return s; };
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, COMMON+FS[name]));
