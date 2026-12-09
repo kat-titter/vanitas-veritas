@@ -1,5 +1,7 @@
 # vanitas veritas
 
+Bowed over a sink, a figure brings up something gold: treasure, or vomit… a *memento mori* for the age of slop.
+
 **No water, no dream.** A sink you can't wash your hands in: its water is a GPU dreaming vanitas still lifes without end, poured from the tap to the drain. By Katherine Titterton, San Francisco, 2026.
 
 The water, live: [**veritas**](https://kat-titter.github.io/veritas/). The piece: [**the doc**](https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html). Why it is this way and how it works underneath: [**the black paper**](https://kat-titter.github.io/veritas/blackpaper.html).
