@@ -29,7 +29,7 @@
   body.nogpu #dry { display:block; }
   body.sink h1, body.sink #code { display:none; }                  /* in the stone: only the water */
   h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }   /* the name is in the tab; the page shows only the water */
-  body.doc #code { display:none; }                               /* the document shows the prompt beside the mirror */
+  body.doc h1, body.doc #code, body.doc #dry { display:none; }   /* in the document's window: only the water; the document prints the prompt under it */
   body:not(.code) #code { display:none; }                        /* the web shows only the water, full screen; ?code: the framed basin with its line */
   @media (max-width:600px) { h1 { left:16px; top:16px; font-size:16px; } }
 </style>
@@ -475,6 +475,7 @@ else (function tick(){ poll().then((ok) => { pollWait = ok ? 1200 : Math.min(150
 // every visit, the frames of a run in order, so the picture morphs; when every run has poured, a new order: it loops for as long as the page is
 // open. A spring that answers takes the tap back at once. The sink keeps its own spring (no reservoir there); ?reservoir=off: none on the web.
 const POUR_STORED = !IMG && !params.has('sink') && params.get('reservoir') !== 'off', RES_LINE = 'water = reservoir.pour()  # stored dreams: the spring is asleep';
+const RES_DIR = new URL(params.get('reservoir') && params.get('reservoir') !== 'off' ? params.get('reservoir') : 'reservoir/', location.href);   // ?reservoir=<folder>: stored dreams from another folder of the same site (the Web doc frames this page from its own repo)
 const res = { on:false, runs:null, every:5, order:[], i:0, j:-1, nextAt:0, busy:false };
 function resShuffle(){ res.order = res.runs.map((_, n) => n); for (let n = res.order.length - 1; n > 0; n--) { const m = Math.floor(Math.random()*(n + 1)); [res.order[n], res.order[m]] = [res.order[m], res.order[n]]; } }
 function resPour(){                                    // twice a second: is the spring asleep, and is the next stored frame due?
@@ -488,9 +489,9 @@ function resPour(){                                    // twice a second: is the
   const im = new Image(); res.busy = true;
   im.onload = () => { res.busy = false; if (res.on && asleep()) { upload(im); res.nextAt = performance.now() + res.every*1000; } };
   im.onerror = () => { res.busy = false; res.nextAt = performance.now() + 2000; };
-  im.src = new URL('reservoir/' + res.runs[res.order[res.i]][res.j], location.href).href;
+  im.src = new URL(res.runs[res.order[res.i]][res.j], RES_DIR).href;
 }
-if (POUR_STORED) fetch(new URL('reservoir/index.json', location.href), { cache:'no-cache' }).then((r) => r.json()).then((m) => {
+if (POUR_STORED) fetch(new URL('index.json', RES_DIR), { cache:'no-cache' }).then((r) => r.json()).then((m) => {
   const runs = m && Array.isArray(m.runs) ? m.runs.map((r) => Array.isArray(r) ? r.filter((f) => /^[\w.-]+\.jpg$/.test(f)) : []).filter((r) => r.length) : [];
   if (!runs.length) return;
   res.runs = runs; res.every = Math.max(1.5, Math.min(8, +m.every || 5)); resShuffle(); setInterval(resPour, 500); resPour(); }).catch(() => {});

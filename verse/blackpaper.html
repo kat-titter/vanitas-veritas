@@ -244,7 +244,7 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
   <table class="docs" id="docs">
     <thead><tr><th>document</th><th>its job</th><th>only it carries</th></tr></thead>
     <tbody>
-      <tr><td data-l="document"><a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc</a></td><td data-l="job">what it is</td><td data-l="carries">wall text, the sink in pictures, six paintings, the water made step by step, price</td></tr>
+      <tr><td data-l="document"><a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc</a></td><td data-l="job">what it is</td><td data-l="carries">wall text, the sink in pictures, six paintings, the water made step by step, materials, price on request</td></tr>
       <tr><td data-l="document"><mark>black paper</mark></td><td data-l="job">why, and how underneath</td><td data-l="carries">sources, the choices and their costs, timings, the sync protocol, what is kept, open questions</td></tr>
     </tbody>
   </table>
@@ -252,7 +252,7 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
 
 <section id="vision">
   <h2><i>01</i>Slop and a picture differ by a choice, and the piece gives that choice a handle</h2>
-  <p>Machines now dream pictures without end, and the dreaming drinks real water somewhere out of sight. Nobody at the screen can see that tap, let alone close it. So vanitas puts the whole system in one room: one small computer, real water, and a handle that stops both.</p>
+  <p>Machines now dream pictures without end, and the dreaming drinks real water somewhere out of sight. Nobody at the screen can see that tap, let alone close it. So vanitas puts the whole system in one room: one small computer, one cord to the wall in plain view, and a handle that stops it. Its water is a dream on a touch screen; what it spends is electricity.</p>
   <div class="said">
     <p>&ldquo;vanitas and veritas: one swap of letters apart. all the difference is a choice.&rdquo;</p>
     <p>&ldquo;never automated: taste stays human&rdquo;</p>
@@ -269,7 +269,7 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
     <h3>AI drinks real water, and two careful counts of one prompt differ 170-fold</h3>
     <div class="fig2">
       <figure>
-        <svg viewBox="0 0 380 430" role="img" aria-label="Water volumes on a log scale, from 0.26 millilitres for one prompt to billions of cubic metres projected for 2027; the sink's tray holds 6.2 litres.">
+        <svg viewBox="0 0 380 430" role="img" aria-label="Water volumes on a log scale, from 0.26 millilitres for one prompt to billions of cubic metres projected for 2027; the sink holds none.">
           <text class="ax" transform="translate(13 220) rotate(-90)" text-anchor="middle">water volume, log scale</text>
           <line class="axl" x1="70" y1="40" x2="70" y2="400"/>
           <g class="tk">
@@ -286,17 +286,14 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
             <circle cx="70" cy="343.8" r="4"/><text class="v" x="86" y="340">45 mL</text><text class="d" x="86" y="356">a 400-token reply, whole life cycle</text>
             <circle cx="70" cy="391.2" r="4"/><text class="v" x="86" y="388">0.26 mL</text><text class="d" x="86" y="404">a median text prompt, serving only</text>
           </g>
-          <g class="me">
-            <!-- the tray: y = 315.3 - 21.2*log10(litres), 6.2 L --><circle cx="70" cy="298.5" r="5"/><text class="v" x="86" y="288">6.2 L</text><text class="d" x="86" y="304">vanitas: a sealed tray, pumped round</text>
-          </g>
         </svg>
-        <figcaption><b>Figure 1. Published water figures for AI, and the sink&rsquo;s own.</b> Projection and GPT-3 training from Li and colleagues<sup class="ref"><a href="#r2">2</a></sup>; the life-cycle reply from Mistral<sup class="ref"><a href="#r3">3</a></sup>; the median prompt from Google<sup class="ref"><a href="#r4">4</a></sup>. The tray&rsquo;s volume is the design&rsquo;s, in the private build guide. Withdrawn, evaporated and held are different quantities, set on one axis only for scale.</figcaption>
+        <figcaption><b>Figure 1. Published water figures for AI; the sink holds none.</b> Projection and GPT-3 training from Li and colleagues<sup class="ref"><a href="#r2">2</a></sup>; the life-cycle reply from Mistral<sup class="ref"><a href="#r3">3</a></sup>; the median prompt from Google<sup class="ref"><a href="#r4">4</a></sup>. Withdrawn, evaporated and held are different quantities, set on one axis only for scale.</figcaption>
       </figure>
       <div>
         <p>Training GPT-3 in Microsoft&rsquo;s US data centres &ldquo;can directly evaporate 700,000 liters of clean freshwater&rdquo;, and global AI demand may withdraw 4.2 to 6.6 billion m³ in 2027<sup class="ref"><a href="#r2">2</a></sup>.</p>
         <p>Per prompt, the answer depends on who counts and what. Google reports 0.26 mL for a median Gemini text prompt, counting serving alone<sup class="ref"><a href="#r4">4</a></sup>. Mistral reports 45 mL for a 400-token reply, counting the model&rsquo;s whole life cycle<sup class="ref"><a href="#r3">3</a></sup>. Same act, a 173-fold spread.</p>
-        <p>vanitas makes no claim about which is right. It shows a system small enough to audit by eye: 6.2 L, in a tray, going round.</p>
-        <p class="note">Not measured: the sink&rsquo;s electricity, and so the water behind its power. See <a href="#open">open questions</a>.</p>
+        <p>vanitas makes no claim about which is right. It shows a system small enough to audit by eye: no water at all, one cord to the wall, about 100 to 180 W while it dreams (an estimate).</p>
+        <p class="note">Not measured yet: the sink&rsquo;s electricity (estimated at 100 to 180 W dreaming, about 1 kWh a day), and so the water behind its power. See <a href="#open">open questions</a>.</p>
       </div>
     </div>
   </div>
@@ -317,7 +314,7 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
     <h3>Vanitas sold luxury and its sermon in one frame, and the tulip crash was mostly sermon</h3>
     <p>Still life rose with &ldquo;the increasing urbanization of Dutch and Flemish society&rdquo; and its &ldquo;emphasis on the home and personal possessions, commerce, trade&rdquo;<sup class="ref"><a href="#r11">11</a></sup>. De Gheyn&rsquo;s panel of 1603, a skull under a large bubble, is &ldquo;generally considered to be the earliest known independent still-life painting of a vanitas subject&rdquo;<sup class="ref"><a href="#r12">12</a></sup>. The six plates are in <a href="https://kat-titter.github.io/vanitas-veritas/documents/Vanitas%20Veritas%20-%20Web.dc.html">the doc&rsquo;s lineage</a>.</p>
     <p>The doc calls slop &ldquo;our tulip mania&rdquo;. The archive complicates the mania. Anne Goldgar, who read the contracts, &ldquo;couldn&rsquo;t find anybody that went bankrupt&rdquo;; the ruin was the work of moralists writing afterwards<sup class="ref"><a href="#r13">13</a><span class="cm">, </span><a href="#r14">14</a></sup>.</p>
-    <p class="mine">So the comparison holds best one level up: tulip mania is itself a vanitas, a warning told about a market by people still inside it. That is what this piece is. <span class="note">A reading from this research pass, for Kat to keep or cut.</span></p>
+    <p class="mine">So the comparison holds best one level up: tulip mania is itself a vanitas, a warning told about a market by people still inside it. That is what this piece is. <span class="note">A reading from this research pass, to keep or cut.</span></p>
   </div>
 
   <div class="sub2" id="precedents">
@@ -332,7 +329,7 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
         <tr><td data-l="work">Whitney artport, <i>Sunrise/Sunset</i>, 2009&ndash;2024<sup class="ref"><a href="#r19">19</a></sup></td><td data-l="did">Net art on the museum&rsquo;s own page, run by the clock</td><td data-l="differs">run by a spring that can be shut</td></tr>
       </tbody>
     </table>
-    <p class="note">Found in research for this paper. Kat has not named these as influences; each is here because the piece will be read against it.</p>
+    <p class="note">Found in research for this paper, not named as influences; each is here because the piece will be read against it.</p>
   </div>
 
   <div class="sub2" id="sync-theory">
@@ -352,8 +349,8 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
     <details id="c-sink"><summary><i>1</i><span>What object carries slop?</span><span><mark>a sink</mark></span><span class="over">a screen, a fountain, a trough</span><span class="m p"><b>serves: metaphor is mechanism</b></span><span class="m"></span><span class="m"></span><span class="m"></span></summary>
       <div class="in"><dl><dt>why</dt><dd>Slop is everything but the kitchen sink; a sink is also where hands are washed of a thing. Recorded in the doc&rsquo;s fine print<sup class="ref"><a href="#r1">1</a></sup>, with the slop station<sup class="ref"><a href="#r9">9</a></sup> and the sink at Twitter<sup class="ref"><a href="#r10">10</a></sup>.</dd><dt>cost</dt><dd>Read against Gober, whose sinks already said &ldquo;cannot be cleansed&rdquo;<sup class="ref"><a href="#r15">15</a></sup>. The rejected objects are this paper&rsquo;s guesses: no alternative is on record.</dd></dl></div></details>
 
-    <details id="c-water"><summary><i>2</i><span>What is the surface?</span><span><mark>real water over a screen</mark></span><span class="over">a projection; a bare screen</span><span class="m p"><b>serves: metaphor is mechanism</b></span><span class="m n"><b>costs: one small computer</b></span><span class="m"></span><span class="m"></span></summary>
-      <div class="in"><dl><dt>why</dt><dd>Kat, 26 October 2026: real water, never a projector, which reads as cheap and over-played. Built into the design that day (commit 2e7fe71). The picture then moves with every real ripple.</dd><dt>cost</dt><dd>A sealed tray, a 5 V pump, a GFCI strip and a weekly top-up, all in the private build guide. Water above a screen is the one part that can fail wet.</dd></dl></div></details>
+    <details id="c-water"><summary><i>2</i><span>What is the surface?</span><span><mark>a dry touch screen</mark></span><span class="over">a projection; real water over a screen</span><span class="m p"><b>serves: metaphor is mechanism</b></span><span class="m n"><b>costs: one small computer</b></span><span class="m"></span><span class="m"></span></summary>
+      <div class="in"><dl><dt>why</dt><dd>26 October 2026: real water, never a projector, which reads as cheap and over-played. 8 December 2026: no water after all. Water is the metaphor; electricity is the real cost, so the sink stays dry and plugged in, the cord in view. A touch screen: a hand on it stirs the dream.</dd><dt>cost</dt><dd>No tray, pump or top-up: one 27 in touch screen (Elo 2770L), its edges under crumpled tin foil, one power strip and one cord to the wall.</dd></dl></div></details>
 
     <details id="c-live"><summary><i>3</i><span>Where do the pictures come from?</span><span><mark>live diffusion</mark></span><span class="over">the rendered loop of June</span><span class="m p"><b>serves: metaphor is mechanism</b></span><span class="m n"><b>costs: one small computer</b></span><span class="m"></span><span class="m p"><b>serves: nothing is kept</b></span></summary>
       <div class="in"><dl><dt>why</dt><dd>A handle can only stop something that is running. With a file, &ldquo;no water, no dream&rdquo; would be a pause button. The loop became the spring on 25 October (commit 1d81d07). <span class="note">The reason is this paper&rsquo;s reading of that change; see <a href="#q-live">question 1</a>.</span></dd><dt>cost</dt><dd>A GPU works for the whole show, and the web basin is dry whenever the spring is off <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/verse/sync.html#L50">sync.html:50</a>.</dd></dl></div></details>
@@ -377,7 +374,7 @@ addEventListener('afterprint', function () { shut.forEach(function (d) { d.open 
       <div class="in"><dl><dt>why</dt><dd>The off switch nobody has for the data centre, put where a hand already goes. Held, it reaches the spring and every web basin <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/verse/sync.html#L532-L540">sync.html:532&ndash;540</a>.</dd><dt>cost</dt><dd>It stops generation, not the GPU: the model stays loaded (commit &ldquo;the handle stops generation, not the GPU&rdquo;). Power ends only at the strip. One visitor can dry the room for everyone, which is the point.</dd></dl></div></details>
 
     <details id="c-gold"><summary><i>10</i><span>Where does colour go?</span><span><mark>gold alone, for what is chosen</mark></span><span class="over">full colour; none</span><span class="m"></span><span class="m"></span><span class="m p"><b>serves: taste stays hers</b></span><span class="m"></span></summary>
-      <div class="in"><dl><dt>why</dt><dd>Kat: &ldquo;gold should mean the current choice or highlight, everywhere&rdquo; (commit dbd3ee1). The grade does the same to every frame: a cool monochrome, with gold only where the source was warm <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/harmonize.py#L18-L29">harmonize.py:18&ndash;29</a>.</dd><dt>cost</dt><dd>Warm subjects drift: daisies still dream yellow (the project&rsquo;s own to-do list, unpublished). &ldquo;gold ball&rdquo; had to become a negative prompt <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/sink.py#L69-L74">sink.py:69&ndash;74</a>.</dd><dt>hue</dt><dd>Not quite gold: halfway between gold and Claude&rsquo;s orange, so what the figure brings up reads as treasure or as vomit<sup class="ref"><a href="#r1">1</a></sup>. This paper&rsquo;s gold sits on the midpoint. The rendered loop has one gold tone <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/loop_render.py#L33">loop_render.py:33</a>; its shadows lean orange and its lights lean gold. Every gold pixel is also light from a screen: electricity a GPU burned to dream it. <span class="note">The aim is Kat&rsquo;s, from 23 November, not in a commit; the hues are measured.</span></dd></dl>
+      <div class="in"><dl><dt>why</dt><dd>Gold means the current choice or highlight, everywhere (commit dbd3ee1). The grade does the same to every frame: a cool monochrome, with gold only where the source was warm <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/harmonize.py#L18-L29">harmonize.py:18&ndash;29</a>.</dd><dt>cost</dt><dd>Warm subjects drift: daisies still dream yellow (the project&rsquo;s own to-do list, unpublished). &ldquo;gold ball&rdquo; had to become a negative prompt <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/sink.py#L69-L74">sink.py:69&ndash;74</a>.</dd><dt>hue</dt><dd>Not quite gold: halfway between gold and Claude&rsquo;s orange, so what the figure brings up reads as treasure or as vomit<sup class="ref"><a href="#r1">1</a></sup>. This paper&rsquo;s gold sits on the midpoint. The rendered loop has one gold tone <a class="src" href="https://github.com/kat-titter/vanitas-veritas/blob/ef37e310b2a772fa818df2aebc74b93ecdcce5ea/code/loop_render.py#L33">loop_render.py:33</a>; its shadows lean orange and its lights lean gold. Every gold pixel is also light from a screen: electricity a GPU burned to dream it. <span class="note">The aim dates from 23 November, not in a commit; the hues are measured.</span></dd></dl>
       <figure class="hue">
         <svg viewBox="0 0 360 158" role="img" aria-label="The rendered loop's coloured pixels by hue, from 52 to 96 degrees, brown where dark and pale gold where light, between Claude's orange at 39 degrees and CSS gold at 95; this paper's gold sits at 67.">
           <text x="20" y="12">the loop&rsquo;s coloured pixels, by hue</text>
@@ -662,7 +659,7 @@ content  { "p": [[u, v], &hellip;],   <i>up to 24 points</i>
   <h2><i>05</i>What is not measured, not built or not decided</h2>
   <div class="two">
     <div>
-      <h3>For Kat: reasons this paper could not find on record</h3>
+      <h3>Reasons this paper could not find on record</h3>
       <ol class="qs">
         <li id="q-live"><b>The loop to live water.</b> Is &ldquo;a handle must stop something running&rdquo; the reason, or was it something else?</li>
         <li id="q-model"><b>The model.</b> Were larger models tried and dropped, or was SD 1.5 the first that fit?</li>
@@ -711,7 +708,7 @@ content  { "p": [[u, v], &hellip;],   <i>up to 24 points</i>
       <figcaption><b>Figure 4. Five months, to scale.</b> Dates from the repository&rsquo;s commits<sup class="ref"><a href="#r33">33</a></sup> and tiat&rsquo;s listings<sup class="ref"><a href="#r7">7</a><span class="cm">, </span><a href="#r8">8</a></sup>.</figcaption>
     </figure>
     <div>
-      <p>The first commit is dated the day the show opened: a rendered loop and the submission docs. Everything this paper describes as live, the spring, the solver, the shared hands, the real water, arrived in two days of October.</p>
+      <p>The first commit is dated the day the show opened: a rendered loop and the submission docs. Everything this paper describes as live, the spring, the solver, the shared hands, arrived in two days of October.</p>
       <p>The frame did not change. The piece still answers the call it was made for: what counts as knowing, when pictures cost nothing to make? Its answer is a tap someone has to choose to leave open.</p>
     </div>
   </div>
@@ -748,14 +745,15 @@ content  { "p": [[u, v], &hellip;],   <i>up to 24 points</i>
       <thead><tr><th></th><th>veritas</th><th>vanitas, as designed</th></tr></thead>
       <tbody>
       <tr><td>footprint</td><td data-l="veritas">any screen; on a wall, 2 to 4 m wide</td><td data-l="vanitas">freestanding, no wall; about 30 &times; 25 in</td></tr>
-      <tr><td>power</td><td data-l="veritas">one outlet, if shown in a room</td><td data-l="vanitas">one outlet</td></tr>
-      <tr><td>hardware</td><td data-l="veritas">a browser with WebGL2</td><td data-l="vanitas">a 27 in screen under a tray of water in the bowl, a 5 V pump, a Mac mini under it (where a venue cannot host a Mac, an iPad stands in: it shows veritas pouring stored dreams, with no live dreaming; a handle that pauses that pour is still to be built), a small wide-angle camera</td></tr>
-      <tr><td>the spring</td><td data-l="veritas">its address: for now Kat&rsquo;s Mac, through a tunnel</td><td data-l="vanitas">the Mac mini under the bowl</td></tr>
+      <tr><td>power</td><td data-l="veritas">one outlet, if shown in a room</td><td data-l="vanitas">one outlet, the cord in view; about 40 W idle, 100 to 180 W dreaming (an estimate)</td></tr>
+      <tr><td>hardware</td><td data-l="veritas">a browser with WebGL2</td><td data-l="vanitas">a 27 in touch screen (Elo 2770L) face up in the dry bowl, its edges under crumpled tin foil, a Mac mini under it (where a venue cannot host a Mac, an iPad stands in: it shows veritas pouring stored dreams, with no live dreaming; a handle that pauses that pour is still to be built), a small wide-angle camera</td></tr>
+      <tr><td>the spring</td><td data-l="veritas">its address: for now the studio Mac, through a tunnel</td><td data-l="vanitas">the Mac mini under the bowl</td></tr>
       <tr><td>network</td><td data-l="veritas">the spring&rsquo;s address, and public Nostr relays for the shared hands; without it, the water stops</td><td data-l="vanitas">the same, for the shared hands</td></tr>
       <tr><td>setup</td><td data-l="veritas">none</td><td data-l="vanitas">three commands on the Mac mini, then about a day on site to fit the sink</td></tr>
       <tr><td>staff</td><td data-l="veritas">none</td><td data-l="vanitas">none, by design: it starts itself and recovers from a power cut (to be tested on the first build)</td></tr>
-      <tr><td>safety</td><td data-l="veritas">no water</td><td data-l="vanitas">6.2 L of water, 20 mm deep, in a sealed tray above the screen; a 5 V pump; a GFCI power strip; the faucet handle presses two switches beneath it</td></tr>
-      <tr><td>access</td><td data-l="veritas">touch, a pointer, or the space bar for the plug</td><td data-l="vanitas">a hand in the water, or a finger on a phone from the QR code; the faucet handle needs one hand, or a forearm</td></tr>
+      <tr><td>safety</td><td data-l="veritas">no water</td><td data-l="vanitas">no water; one power strip and one cord to the wall, in view; the faucet handle presses two switches beneath it</td></tr>
+      <tr><td>sound</td><td data-l="veritas">silent</td><td data-l="vanitas">a low transformer hum while the light is on, from a small speaker under the bowl</td></tr>
+      <tr><td>access</td><td data-l="veritas">touch, a pointer, or the space bar for the plug</td><td data-l="vanitas">a hand on the touch screen, or a finger on a phone from the QR code; the faucet handle needs one hand, or a forearm</td></tr>
       <tr><td>data</td><td data-l="veritas">keeps nothing</td><td data-l="vanitas">the same, and a frame of a face every 2 s while someone stands at the sink, never written down; a sign at eye level says so first</td></tr>
       </tbody>
     </table>
