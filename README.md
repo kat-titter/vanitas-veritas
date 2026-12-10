@@ -59,6 +59,8 @@ The spring sleepwalks. Each dream starts from the last one, pulled 35–60% towa
 
 **Two authors.** Midjourney is the human side: I picked the eight pictures, and the faces in them arrived uninvited. Stable Diffusion is the machine's side: it repaints about 40% of each dream from the words.
 
+**In the stored dreams.** When the spring sleeps, the web basin pours stored dreams. Among them are the three pictures behind the stills submitted to Currents in December 2026, each held for 15 s so it has time to form in the water.
+
 ## Run it
 
 On any Apple-silicon Mac:
