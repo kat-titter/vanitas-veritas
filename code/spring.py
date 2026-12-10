@@ -45,8 +45,8 @@ DREAM_S = (.34, .44)                                   # how hard a dream pulls 
 WORDS_MIX = (.08, .25)                                 # each dream's words lie between two prompts, the second a trace: a continuum, the first still names it
 WP_F, WP_STR, WP_STEPS = (.25, .5, .75), (.40, .46, .40), 8   # waypoints: where on the way; how hard; steps
 WP_STR_MJ = (.55, .5, .4)                               # heading to her own Midjourney picture: dream less near it, so it arrives
-SEG = 12                                                # frames from one knot to the next: 48 a dream, about two minutes, so the
-                                                        # change is just perceptible (you have to watch closely to see it move)
+SEG = 4                                                 # frames from one knot to the next: 16 a dream, 40-46 s, so a 20 s visitor has about an even chance
+                                                        # of seeing one subject become the next (was 12: 48 frames, 2 minutes; README, Sleepwalking)
 QMAX, PREROLL, CAD = 6, 3, (2.5, 3.5)                   # frames held for an even pace; held before the first; seconds a frame
 MJ_EXT = ('.png', '.jpg', '.jpeg', '.webp')
 
