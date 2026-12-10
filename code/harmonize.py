@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # The grade, in one home: the palette lock every picture of the piece wears. Luminance becomes a cool monochrome, and a gold-orange
 # comes back only where the source was warm (red above blue); then a contrast S-curve and deep blacks.
-#   harmonize(img)    the spring's grade (sink.py), on every frame it pours; the eight stills were graded with it too
+#   harmonize(img)    the spring's grade (spring.py), on every frame it pours; the eight stills were graded with it too
 #   grade_color(x)    the 2026 loop's grade (loop_dream.py, loop_render.py): a faint softness and a wet sheen first, then the lock
 #   vignette, grain   the loop's finish, at the size it is applied (640 x 480 in loop_dream, 2560 x 1920 after Real-ESRGAN in loop_render)
 import numpy as np
