@@ -49,6 +49,18 @@ Each choice was measured on an Apple M5 with 16 GB.
 - **Little shown**: the spring serves only the page, the newest-frame note and the frames, never its key or its state.
 - **The basin at 60 fps** on a 1440 x 900 retina screen in Chrome: bubbles far from a pixel are skipped before any trig.
 
+## Sleepwalking: what the water shows
+
+The spring sleepwalks. Each dream starts from the last one, pulled 35–60% toward one of the eight Midjourney pictures, and is then re-dreamed from new words. The way to the next dream bends 20–40% toward a third picture, both picks at random, through three dreamed waypoints, and every frame between is read off one smooth curve. The words come in a scrambled order. A dream, then a random walk to the next. A new subject arrives about every 45 s.
+
+![Fig. 12: a timeline of dreams, waypoints and the walk, with the Midjourney pictures each step leans on](documents/assets/timing/fig12_timeline.webp)
+
+**Nothing said no to people.** Asked only for `vanitas`, Midjourney put a woman, eyes closed, into five pictures of five; asked for flower, skull and bubble, into none. No prompt asked for a person, and none carried `--no people`. That absence is kept on purpose: the face Midjourney supplied became part of the word list (`a face, eyes closed`), so faces and skulls surface in the basin.
+
+**Two authors.** Midjourney is the human side: I picked the eight pictures, and the faces in them arrived uninvited. Stable Diffusion is the machine's side: it repaints about 40% of each dream from the words.
+
+**In the stored dreams.** When the spring sleeps, the web basin pours stored dreams. Among them are the three pictures behind the stills submitted to Currents in December 2026, each held for 15 s so it has time to form in the water.
+
 ## Run it
 
 On any Apple-silicon Mac:
