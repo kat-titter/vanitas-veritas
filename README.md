@@ -33,8 +33,8 @@ Each choice was measured on an Apple M5 with 16 GB.
 On any Apple-silicon Mac:
 
 ```bash
-caffeinate -i python3 code/sink.py            # veritas at http://127.0.0.1:8770/
-caffeinate -i python3 code/sink.py --public   # and to everyone, through a Cloudflare quick tunnel
+caffeinate -i python3 code/spring.py            # veritas at http://127.0.0.1:8770/
+caffeinate -i python3 code/spring.py --public   # and to everyone, through a Cloudflare quick tunnel
 ```
 
 On the sink's own MacBook Pro, for good (the build guide walks through it):
@@ -50,7 +50,7 @@ The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/
 
 | path | what it is |
 |---|---|
-| [`code/sink.py`](code/sink.py) | the spring: dreams, walks, upscales, pours, serves veritas |
+| [`code/spring.py`](code/spring.py) | the spring: dreams, walks, upscales, pours, serves veritas |
 | [`code/upscale.py`](code/upscale.py) | Real-ESRGAN x4: Neural Engine for the spring, GPU for the loop |
 | [`code/latent.py`](code/latent.py), [`code/harmonize.py`](code/harmonize.py) | slerp, Catmull-Rom and the VAE's way in and out; the palette lock |
 | [`code/setup_sink.sh`](code/setup_sink.sh), [`code/sink.sh`](code/sink.sh) | the sink's computer: install once, then run for good |

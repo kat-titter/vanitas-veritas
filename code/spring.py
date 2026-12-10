@@ -16,9 +16,9 @@
 # metadata, before the first --parameter. The spring only reads that folder (Midjourney allows no automation, so nothing here
 # calls it): it never moves, renames or deletes a file there, and spring_feed/state.json remembers which ones it has used.
 #
-#   caffeinate -i python3 code/sink.py        dream forever; veritas, the web basin, is at http://127.0.0.1:8770/
-#   python3 code/sink.py --sheet 8            eight dreams on one contact sheet and one walk, timed, then stop
-#   python3 code/sink.py --dry                serve veritas with no GPU: the water off
+#   caffeinate -i python3 code/spring.py        dream forever; veritas, the web basin, is at http://127.0.0.1:8770/
+#   python3 code/spring.py --sheet 8            eight dreams on one contact sheet and one walk, timed, then stop
+#   python3 code/spring.py --dry                serve veritas with no GPU: the water off
 #   --public                                    and open it to everyone: a Cloudflare quick tunnel from this Mac (no account;
 #                                               the address is printed, and changes each time); needs cloudflared. Each new
 #                                               address is written to verse/spring.json with spring_feed/github_token, or gh
