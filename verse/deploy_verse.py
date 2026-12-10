@@ -21,7 +21,7 @@ DEST = pathlib.Path(dest or HERE.parent.parent / 'veritas').expanduser()   # the
 FRAME = re.compile(r'^[\w.-]+\.jpg$')                 # the page's own rule for a stored frame (verse/sync.html, the reservoir section)
 def reservoir():                                      # the stored dreams the web basin pours while the spring sleeps: checked here, never built here.
     res = DEST / 'reservoir'                          # The frames are [syn[k]]hole's reservoir (kat-titter/currents-2027, synkhole/reservoir/, made by
-    try: runs = json.loads((res / 'index.json').read_text())['runs']   # its src/reservoir.py from a banked walk of code/sink.py), copied into the site repo by hand, as og.jpg is
+    try: runs = json.loads((res / 'index.json').read_text())['runs']   # its src/reservoir.py from a banked walk of code/spring.py), copied into the site repo by hand, as og.jpg is
     except (OSError, KeyError, ValueError): sys.exit(f'no readable reservoir/index.json with "runs" in {DEST}: without it the web basin is dry; nothing written')
     runs = [[f for f in r if isinstance(f, str) and FRAME.match(f)] for r in runs if isinstance(r, list)]; runs = [r for r in runs if r]
     missing = [f for r in runs for f in r if not (res / f).exists()]; total = sum(f.stat().st_size for f in res.iterdir())

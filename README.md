@@ -16,7 +16,7 @@ Vanitas painters put a skull among the flowers and a soap bubble beside it: *hom
 
 ## How a picture reaches the basin
 
-Gold is a human choice; grey is the machine. Read from [`code/sink.py`](code/sink.py) and [`verse/sync.html`](verse/sync.html).
+Gold is a human choice; grey is the machine. Read from [`code/spring.py`](code/spring.py) and [`verse/sync.html`](verse/sync.html).
 
 ```mermaid
 flowchart TD
@@ -54,9 +54,9 @@ Each choice was measured on an Apple M5 with 16 GB.
 On any Apple-silicon Mac:
 
 ```bash
-caffeinate -i python3 code/sink.py            # veritas at http://127.0.0.1:8770/
-caffeinate -i python3 code/sink.py --public   # and to everyone, through a Cloudflare quick tunnel
-python3 code/sink.py --sheet 8                # eight dreams on one contact sheet, timed, then stop
+caffeinate -i python3 code/spring.py            # veritas at http://127.0.0.1:8770/
+caffeinate -i python3 code/spring.py --public   # and to everyone, through a Cloudflare quick tunnel
+python3 code/spring.py --sheet 8                # eight dreams on one contact sheet, timed, then stop
 ```
 
 On the sink's own Mac mini, for good:
@@ -79,7 +79,7 @@ documents/ the doc, with its pictures
 
 | path | what it is |
 |---|---|
-| [`code/sink.py`](code/sink.py) | the spring: dreams, walks, upscales, pours, serves veritas |
+| [`code/spring.py`](code/spring.py) | the spring: dreams, walks, upscales, pours, serves veritas |
 | [`code/upscale.py`](code/upscale.py) | Real-ESRGAN x4: Neural Engine for the spring, GPU for the loop |
 | [`code/latent.py`](code/latent.py) | slerp, Catmull-Rom and the VAE's way in and out |
 | [`code/harmonize.py`](code/harmonize.py) | the palette lock, the one grade every script uses |
