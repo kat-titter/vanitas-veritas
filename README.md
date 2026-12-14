@@ -36,6 +36,20 @@ flowchart TD
   class DREAM,WALK,GRADE,UP,FEED,BASIN,RES machine
 ```
 
+## A dream blooms, holds and dissolves
+
+The frames the spring pours read as their subject 90% of the time; the basin kept that for 25%. Recorded on the real page against a stored feed, with CLIP reading one capture a second, each step of the water was measured in turn:
+
+| stack | seconds the subject reads |
+|---|---|
+| the water alone | 75% |
+| + glass and wet light | 69% |
+| + the drain's folds | 46% |
+| + soap bubbles, as it was | 33 to 55% |
+| **bloom + half-size bubbles, as it is** | **53%** over six minutes |
+
+So the bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/vanitas-veritas/verse/blackpaper.html#bloom).
+
 ## Kept small, kept running
 
 Each choice was measured on an Apple M5 with 16 GB.
