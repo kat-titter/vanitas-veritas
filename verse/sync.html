@@ -74,7 +74,7 @@ const LIGHT = params.get('light') !== '0';
 // the dream surfaces in blooms: for most of each walk the picture re-forms fast inside a front that opens from one spot, like a bubble swelling, and holds, sharp, while the
 // spring's dream lands; then the front lets go and the water takes the picture until the next. ?bloom=0: the old water, re-forming on a blind 60 s swell. ?bubr: the bubbles'
 // size (1: as before, up to almost half the basin; they hid the dream more than anything else), ?swirl and ?fold: the drain's vortex and the folds drawn into it (1: as before)
-// ?bon and ?boff: where in a walk (0..1) the bloom opens and lets go; ?brate: how fast the picture re-forms inside it (1/s). A walk is WALK_FRAMES frames: 4*SEG in code/spring.py
+// ?bon: where in a walk (0..1) the bloom opens; ?boff: how far into the next walk (0..1) it lets go; ?brate: how fast the picture re-forms inside it (1/s). A walk is WALK_FRAMES frames: 4*SEG in code/spring.py
 const BLOOM = params.get('bloom') !== '0', BUBR = knob('bubr', 0.5, 0.5, 0.05), SWIRL = knob('swirl', 1, 1), FOLD = knob('fold', 1, 1);
 const BLOOM_ON = knob('bon', 0.5, 0.5), BLOOM_OFF = knob('boff', 0.12, 0.12), BLOOM_RATE = knob('brate', 1.6, 1.6), WALK_FRAMES = 16;
 const VISC = knob('visc', 0, 14), THICK = knob('thick', 0, -0.15, -1), EASE = knob('ease', 0, 0.08), DISS = knob('diss', 0.35, 0.7), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 12), KICK = knob('kick', 0.30, 0.12);   // the default: ketchup, stiff at rest, a hard push flows in one long ribbon (picked from a grid of honey, oobleck, ketchup)
@@ -586,7 +586,11 @@ function others(){                                    // replay each other hand 
 const hand = { x:0, y:0, on:false, u:0.5, v:0.5, vx:0, vy:0, t:0, down:false, t0:0 };
 const stir = { x:0.5, y:0.5, vx:0, vy:0 };
 const goo = { px:0, py:0, gx:0, gy:0 };              // the push still on its way into the water, and the eased velocity of a held palm
-const bloomRate = () => BLOOM_RATE*bloom.amt*water*(1 - 0.9*refill);   // 1/s inside the front; after the light comes back the picture pours from the light first, as the base rate does
+const reform = () => water*(1 - 0.9*refill);         // how much re-forming the water allows: none when dry, a tenth just after the light comes back (the picture pours from the light first)
+const bloomRate = () => BLOOM_RATE*bloom.amt*reform();   // 1/s inside the front
+// a walk in seconds: WALK_FRAMES frames at the spring's cadence, however slow the spring (at 4.5 s a frame a walk is 72 s; capped at 60 s the bloom let go as the dream landed).
+// Stored dreams carry no prompt to time a walk from: the same beat, free-running, kept between 30 and 60 s
+const walkSecs = () => { const w = WALK_FRAMES*live.every; return Math.max(30, live.prompt ? w : Math.min(60, w)); };
 const bloom = { t0:performance.now(), x:0.5, y:0.5, r:0, amt:0, on:false };   // t0: when the walk toward this dream began (the prompt changed)
 let faceAmt = 0, drainAmt = 0, water = 0, left = 0, flood = 0, gulp = 0, grip = 0, holdAmt = 0, plug = false, plugAmt = 0, drip = 99, dripAt = 0, simTime = 0, lastWaterOn = false;
 const toSim = (x, y) => [0.5 + (x-view.cx)/view.S, 0.5 + (view.cy-y)/view.S];
@@ -647,7 +651,7 @@ addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(
 addEventListener('keyup', (e) => { if (e.code === 'Space') { if (SRC === 'sink') tap(true); else { plug = false; gulp = 1; } } });
 addEventListener('blur', () => { reach(false); if (lever) tap(true); if (plug) { plug = false; gulp = 1; } });   // a lost window never leaves the sink off
 
-const Q0 = 0.005, H = 1/SIM;                         // a slow pour: the water moves just enough to notice up close                         // a slow pour: the water moves just enough to notice up close
+const Q0 = 0.005, H = 1/SIM;                         // a slow pour: the water moves just enough to notice up close
 function step(dt){
   const now = performance.now(), fresh = !lightsOff() && live.tap && live.have && (IMG || now-live.lastNew < STALE());
   water += ((fresh ? 1 : 0)-water)*(1-Math.exp(-dt/(fresh ? 1.0 : lightsOff() ? 0.8 : 10)));   // off: the pour slows over about ten seconds; switched off at the light, in two
@@ -690,20 +694,20 @@ function step(dt){
   u = use(P.project); bind(u.uP, prs.read.tex); bind(u.uVel, vel.read.tex); gl.uniform1f(u.uH, H); draw(vel.write); vel.swap();
   u = use(P.dye); bind(u.uVel, vel.read.tex); bind(u.uDye, dye.read.tex); bind(u.uImgA, live.A); bind(u.uImgB, live.B);
   gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uMix, live.mix); faceAmt += ((live.prompt.includes('--oref you') ? 1 : 0) - faceAmt)*(1 - Math.exp(-dt/2));   // a face in the dream: the water re-forms it fast, so the likeness stays clean
-  { // a walk is WALK_FRAMES frames at the spring's cadence and its dream is the last: the bloom opens past the walk's middle, holds through the dream and lets go a little after. No prompt (stored dreams): the same beat, free-running
-    const W = Math.max(30, Math.min(60, WALK_FRAMES*live.every)), ph = (((now - bloom.t0)/1000/W) % 1 + 1) % 1, on = BLOOM && water > 0.5 && (ph >= BLOOM_ON || ph < BLOOM_OFF);
+  { // a walk's dream is its last frame: the bloom opens past the walk's middle, holds through the dream and lets go a little into the next walk
+    const W = walkSecs(), ph = (((now - bloom.t0)/1000/W) % 1 + 1) % 1, on = BLOOM && water > 0.5 && (ph >= BLOOM_ON || ph < BLOOM_OFF);
     if (on && !bloom.on) { bloom.x = 0.5 + (Math.random()*2 - 1)*BX*0.45; bloom.y = 0.5 + (Math.random()*2 - 1)*BY*0.45; bloom.r = 0; }   // each bloom opens from its own spot
     bloom.on = on; bloom.amt += ((on ? 1 : 0) - bloom.amt)*(1 - Math.exp(-dt/(on ? 0.8 : 2.2)));   // it lets go slowly: the water takes the picture, nothing snaps
     if (on) bloom.r = Math.min(1.3, bloom.r + dt*(0.05 + 0.22*bloom.r)); }                          // the front: slow at first, then the whole basin
   const blind = 0.3*Math.pow(0.5 + 0.5*Math.sin(simTime*2*Math.PI/60 - 1.2), 2);
-  gl.uniform1f(u.uPour, (1 - 0.9*refill)*water*(0.05 + (BLOOM ? 0 : blind) + 0.8*faceAmt)); gl.uniform4f(u.uBloom, bloom.x, bloom.y, bloom.r, bloomRate()); gl.uniform1f(u.uTapPour, 0.5*water*(1 + 3*refill));
+  gl.uniform1f(u.uPour, reform()*(0.05 + (BLOOM ? 0 : blind) + 0.8*faceAmt)); gl.uniform4f(u.uBloom, bloom.x, bloom.y, bloom.r, bloomRate()); gl.uniform1f(u.uTapPour, 0.5*water*(1 + 3*refill));
   gl.uniform1f(u.uFade, 0.015 + 0.01*(1-water) + 0.18*(1-water)*(1-left)); gl.uniform1f(u.uDrainR, 2.2 + 3.5*drainAmt); gl.uniform2f(u.uTap, tap[0], tap[1]); gl.uniform4f(u.uGrab, hand.u, hand.v, grip, 0.06);
   draw(dye.write); dye.swap();
   flood *= Math.exp(-dt/2.5); gulp *= Math.exp(-dt/1.5);
   simTime += dt;
 }
 
-// soap bubbles, a cauldron's worth: they come up from the basin (small, faint, then sharp as they reach the surface), bloom over half a minute
+// soap bubbles, a cauldron's worth: they come up from the basin (small, faint, then sharp as they reach the surface), swell over half a minute
 // while the swirl carries them toward the drain, then pop: at the end of their life, at the drain, as the water drains, or under a finger.
 // Only while the water runs; never more than sixteen.
 const NB = 16, BUB = new Float32Array(NB*4), BS = new Float32Array(NB), bubs = []; let nextBub = 0, lastBub = 0;
