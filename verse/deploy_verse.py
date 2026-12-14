@@ -39,8 +39,12 @@ def read(name, committed=False):
 C = '--committed' in args
 pages = {'index.html': read('sync.html', C), 'blackpaper.html': read('blackpaper.html', C)}
 stills = set(re.findall(r'https://kat-titter\.github\.io/vanitas-veritas/documents/assets/([\w./-]+)', pages['blackpaper.html']))   # the paper is published to another site than the one that holds its pictures, so it loads them by absolute address
-lost = sorted(f for f in stills if not (HERE.parent / 'documents' / 'assets' / f).is_file())
-if lost: sys.exit(f'blackpaper.html names {len(lost)} picture(s) that documents/assets/ does not hold: {" ".join(lost)}; nothing written')
+def held(f):                                          # is the picture where the paper will load it from: in the commit when the pages are read from it (what main serves), else on disk
+    if C: return subprocess.run(['git', 'cat-file', '-e', f'HEAD:documents/assets/{f}'], cwd=HERE, capture_output=True).returncode == 0
+    return (HERE.parent / 'documents' / 'assets' / f).is_file()
+lost = sorted(f for f in stills if not held(f))
+if lost: sys.exit(f'blackpaper.html names {len(lost)} picture(s) that documents/assets/ does not hold{" at HEAD" if C else ""}: {" ".join(lost)}; nothing written')
+print(f'stills: blackpaper.html names {len(stills)}, all in documents/assets/' + (' at HEAD' if C else ''))
 for old in ['macroverse.html', 'veritas.html', 'veritas2.html', 'veritas3.html', 'sink.html', 'pitch.html']:    # retired pieces: never left on the site
     if (DEST / old).exists(): (DEST / old).unlink()
 if (HERE / 'sync.html').exists(): pages['sync.html'] = read('sync.html', C)     # veritas: one water with vanitas
