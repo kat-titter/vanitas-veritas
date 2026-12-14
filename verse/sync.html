@@ -7,8 +7,9 @@
 <!-- source: https://github.com/kat-titter/vanitas-veritas (code and words 100% AI, written by Claude Code; the picks are the artist's) -->
 <link rel="code-repository" href="https://github.com/kat-titter/vanitas-veritas">
 <link rel="canonical" href="https://kat-titter.github.io/veritas/">
-<script>/* one address: this repository's own Pages copy (kat-titter.github.io/vanitas-veritas/verse/) hands a visitor on to https://kat-titter.github.io/veritas/; framed inside the doc, or anywhere else, it stays */
-if (location.hostname === 'kat-titter.github.io' && location.pathname.indexOf('/vanitas-veritas/') === 0 && top === self) location.replace('https://kat-titter.github.io/veritas/' + location.search + location.hash);</script>
+<script>/* one address, the canonical one above: opened at the top level anywhere else on kat-titter.github.io (this repository's own Pages copy, or a second file name), the page hands the visitor on, query and fragment kept. Framed inside the doc, on the sink or on any other host, it stays; so does a page asked to pour one picture (?img= is a path beside this copy) */
+(() => { const to = document.querySelector('link[rel="canonical"]').href;
+  if (location.hostname === 'kat-titter.github.io' && location.origin + location.pathname !== to && top === self && !/[?&]img=/.test(location.search)) location.replace(to + location.search + location.hash); })();</script>
 <link rel="icon" href="data:,">
 <meta name="description" content="veritas: the web half of vanitas_veritas, one water with vanitas, the sink. The water is a machine, dreaming. Reach in, and it slips away.">
 <style>
