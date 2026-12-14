@@ -38,17 +38,17 @@ flowchart TD
 
 ## A dream blooms, holds and dissolves
 
-The frames the spring pours read as their subject 90% of the time; the basin kept that for 25%. Recorded on the real page against a stored feed, with CLIP reading one capture a second, each step of the water was measured in turn:
+The frames the spring pours read as their subject 90% of the time; over six minutes of one stored feed the basin kept that for 25%. Recorded on the real page, with CLIP reading one capture a second, each step of the water was then measured in turn, every row over the same 200 s of that feed:
 
-| stack | seconds the subject reads |
+| stack | seconds the subject reads, over 200 s |
 |---|---|
 | the water alone | 75% |
 | + glass and wet light | 69% |
 | + the drain's folds | 46% |
-| + soap bubbles, as it was | 33 to 55% |
-| **bloom + half-size bubbles, as it is** | **53%** over six minutes |
+| + soap bubbles, as it was | 33 to 55% (three recordings that differ in where the bubbles land) |
+| **bloom + half-size bubbles, as it is** | **65%** |
 
-So the bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/vanitas-veritas/verse/blackpaper.html#bloom).
+Over the full six minutes the basin now reads as its subject for 53% of the seconds, where it read 25%. The bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/veritas/blackpaper.html#bloom).
 
 ## Kept small, kept running
 
@@ -113,6 +113,7 @@ documents/ the doc, with its pictures
 | [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from: dream the anchors, render at 4K, try loop orders fast |
 | [`verse/sync.html`](verse/sync.html) | veritas: one page, WebGL2, no build step |
 | [`verse/deploy_verse.py`](verse/deploy_verse.py) | publishes veritas and the black paper to kat-titter.github.io/veritas |
+| `documents/assets/basin_*.webp` | the black paper's 12 stills of the basin; the paper loads them by absolute address, so they show at both public addresses, and `deploy_verse.py` stops if one is missing |
 | [`documents/web_copies.py`](documents/web_copies.py) | the doc's pictures as web copies under 1 MB; the full-size masters stay local |
 
 ## Colophon

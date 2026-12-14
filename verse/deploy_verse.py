@@ -36,6 +36,9 @@ def read(name, committed=False):
 
 C = '--committed' in args
 pages = {'index.html': read('sync.html', C), 'blackpaper.html': read('blackpaper.html', C)}
+stills = set(re.findall(r'https://kat-titter\.github\.io/vanitas-veritas/documents/assets/([\w./-]+)', pages['blackpaper.html']))   # the paper's pictures live in this repo and load by absolute address, so they show at either site
+lost = sorted(f for f in stills if not (HERE.parent / 'documents' / 'assets' / f).is_file())
+if lost: sys.exit(f'blackpaper.html names {len(lost)} picture(s) that documents/assets/ does not hold: {" ".join(lost)}; nothing written')
 for old in ['macroverse.html', 'veritas.html', 'veritas2.html', 'veritas3.html', 'sink.html', 'pitch.html']:    # retired pieces: never left on the site
     if (DEST / old).exists(): (DEST / old).unlink()
 if (HERE / 'sync.html').exists(): pages['sync.html'] = read('sync.html', C)     # veritas: one water with vanitas
