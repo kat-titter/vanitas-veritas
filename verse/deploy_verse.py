@@ -7,6 +7,8 @@
 #                                                 it reads HEAD:verse/, so it works only once the move to verse/ is committed)
 # The link preview (og.jpg, 1200x630, about 60 KB: an image from iii on ink) lives only in the published repo, never here
 # (no binaries in the source repo); the meta tags that point at it are added at publish time.
+# Run it after every merge to main that touches verse/: this repository's own Pages copy hands its visitors on to the published
+# site (each page's canonical link), so the site must hold what main holds.
 #   add --push to commit and push (otherwise it only writes the files); --dest=<folder> writes to another checkout of the site (never with --push)
 import json, pathlib, re, subprocess, sys
 
@@ -46,6 +48,7 @@ if (HERE / 'sync.html').exists(): pages['sync.html'] = read('sync.html', C)     
 NEW = 'https://kat-titter.github.io/veritas/'
 def preview(html, name):                      # the picture a shared link unfurls with, on every page
     url = NEW + ('' if name in ('index.html', 'sync.html') else name)   # the water has one address: sync.html, kept for old links, hands on to it
+    if f'<link rel="canonical" href="{url}">' not in html: sys.exit(f'{name}: no canonical link naming {url}, the address it is published at; nothing written')
     tags = (f'<meta property="og:url" content="{url}">\n<meta property="og:image" content="{NEW}og.jpg">\n'
             '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'
             f'<meta name="twitter:image" content="{NEW}og.jpg">\n')
@@ -58,8 +61,11 @@ def preview(html, name):                      # the picture a shared link unfurl
     tags += '<meta name="twitter:card" content="summary_large_image">\n'
     return html.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + tags, 1)
 
-for name, html in pages.items():
-    (DEST / name).write_text(preview(html, name))
+hand = [re.search(r'<script>/\* one address.*?</script>', pages[n], re.S) for n in ('index.html', 'blackpaper.html')]   # the script that hands a visitor on to the one address: the same in both pages
+if not all(hand) or hand[0].group(0) != hand[1].group(0): sys.exit('the hand-on script is missing from verse/sync.html or verse/blackpaper.html, or the two copies differ; nothing written')
+built = {name: preview(html, name) for name, html in pages.items()}   # every page checked before any is written
+for name, html in built.items():
+    (DEST / name).write_text(html)
 (DEST / '.nojekyll').write_text('')
 (DEST / 'README.md').write_text("""# vanitas_veritas
 

@@ -112,7 +112,7 @@ documents/ the doc, with its pictures
 | [`code/setup_sink.sh`](code/setup_sink.sh), [`code/sink.sh`](code/sink.sh) | the sink's computer: install once, then run for good |
 | [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from: dream the anchors, render at 4K, try loop orders fast |
 | [`verse/sync.html`](verse/sync.html) | veritas: one page, WebGL2, no build step |
-| [`verse/deploy_verse.py`](verse/deploy_verse.py) | publishes veritas and the black paper to kat-titter.github.io/veritas |
+| [`verse/deploy_verse.py`](verse/deploy_verse.py) | publishes veritas and the black paper to kat-titter.github.io/veritas. Run it after every merge that touches `verse/`: this repository's own Pages copy hands its visitors on to that site, so the site must hold what main holds |
 | `documents/assets/basin_*.webp` | the black paper's 12 stills of the basin; the paper is published at kat-titter.github.io/veritas and loads them from here by absolute address, and `deploy_verse.py` stops if one is missing |
 | [`documents/web_copies.py`](documents/web_copies.py) | the doc's pictures as web copies under 1 MB; the full-size masters stay local |
 
