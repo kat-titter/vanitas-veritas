@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://kat-titter.github.io/veritas/blackpaper.html">
+<script>/* one address, the canonical one above: opened for itself anywhere else on that host (this repository's own Pages copy, or a second file name), the page hands the visitor on, query and fragment kept. Framed inside the doc, on the sink or on any other host, it stays; so does a page asked to pour one picture (?img= is a path beside this copy). The same script, letter for letter, is in verse/sync.html and verse/blackpaper.html: verse/deploy_verse.py stops if the two differ */
+(() => { const to = new URL(document.querySelector('link[rel="canonical"]').href);
+  const elsewhere = location.hostname === to.hostname && location.origin + location.pathname !== to.href;   // on the public host, at any address but the one
+  const forItself = top === self && !new URLSearchParams(location.search).has('img');                     // not framed, and not asked to pour one picture
+  if (elsewhere && forItself) location.replace(to.href + location.search + location.hash); })();</script>
 <title>vanitas_veritas, black paper</title>
 <meta name="description" content="The black paper for vanitas_veritas, a work in a sink by Kat Titterton, made for tiat's Epistemologies of Slop, San Francisco, summer 2026: why it is this way, and how its water works underneath.">
 <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -6,6 +6,12 @@
 <title>veritas</title>
 <!-- source: https://github.com/kat-titter/vanitas-veritas (code and words 100% AI, written by Claude Code; the picks are the artist's) -->
 <link rel="code-repository" href="https://github.com/kat-titter/vanitas-veritas">
+<link rel="canonical" href="https://kat-titter.github.io/veritas/">
+<script>/* one address, the canonical one above: opened for itself anywhere else on that host (this repository's own Pages copy, or a second file name), the page hands the visitor on, query and fragment kept. Framed inside the doc, on the sink or on any other host, it stays; so does a page asked to pour one picture (?img= is a path beside this copy). The same script, letter for letter, is in verse/sync.html and verse/blackpaper.html: verse/deploy_verse.py stops if the two differ */
+(() => { const to = new URL(document.querySelector('link[rel="canonical"]').href);
+  const elsewhere = location.hostname === to.hostname && location.origin + location.pathname !== to.href;   // on the public host, at any address but the one
+  const forItself = top === self && !new URLSearchParams(location.search).has('img');                     // not framed, and not asked to pour one picture
+  if (elsewhere && forItself) location.replace(to.href + location.search + location.hash); })();</script>
 <link rel="icon" href="data:,">
 <meta name="description" content="veritas: the web half of vanitas_veritas, one water with vanitas, the sink. The water is a machine, dreaming. Reach in, and it slips away.">
 <style>
@@ -54,7 +60,7 @@ if (params.has('doc')) document.body.classList.add('doc');
 if (params.has('code')) document.body.classList.add('code');
 const SPRING_HOME = '', POINTER_HOME = 'https://kat-titter.github.io/vanitas-veritas/verse/spring.json';                           // the spring's public address, once it has one; until then, on the web, the water is off
 let SPRING = params.has('spring') ? (params.get('spring') || 'feed/') : SPRING_HOME;
-if (!SPRING && !params.get('img')) fetch(POINTER_HOME + '?t=' + Date.now(), { cache:'no-store' }).then((r) => r.json()).then((j) => { if (j && j.feed) SPRING = j.feed; }).catch(() => {});   // on either public address: where the spring is now (one pointer, which spring.py rewrites)
+if (!SPRING && !params.get('img')) fetch(POINTER_HOME + '?t=' + Date.now(), { cache:'no-store' }).then((r) => r.json()).then((j) => { if (j && j.feed) SPRING = j.feed; }).catch(() => {});   // on the published page, or this repository's copy framed in the doc: where the spring is now (one pointer, which spring.py rewrites)
 const SMALL = Math.min(innerWidth, innerHeight) < 600 || matchMedia('(pointer: coarse)').matches;
 const SIM = 256, PI_N = SMALL ? 24 : 36, BX = 0.46, BY = 0.345;   // the basin: a rectangle, 4:3 like the dreams
 // the water's body: thick and slow by default, stiff at rest and flowing under a hard push, so a stroke pulls one long ribbon, never a curl; ?goo=0 is the old, quick water.
