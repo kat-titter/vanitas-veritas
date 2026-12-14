@@ -111,6 +111,7 @@ documents/ the doc, with its pictures
 | [`code/harmonize.py`](code/harmonize.py) | the palette lock, the one grade every script uses |
 | [`code/setup_sink.sh`](code/setup_sink.sh), [`code/sink.sh`](code/sink.sh) | the sink's computer: install once, then run for good |
 | [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from: dream the anchors, render at 4K, try loop orders fast |
+| [`code/basin_check/`](code/basin_check/README.md) | the recorder and scorer behind the black paper's bloom numbers: the real page on a virtual clock, a stored feed (kept outside git), CLIP reading one capture a second |
 | [`verse/sync.html`](verse/sync.html) | veritas: one page, WebGL2, no build step |
 | [`verse/deploy_verse.py`](verse/deploy_verse.py) | publishes veritas and the black paper to kat-titter.github.io/veritas. Run it after every merge that touches `verse/`: this repository's own Pages copy hands its visitors on to that site, so the site must hold what main holds |
 | `documents/assets/basin_*.webp` | the black paper's 12 stills of the basin; the paper is published at kat-titter.github.io/veritas and loads them from here by absolute address, and `deploy_verse.py` stops if one is missing |
