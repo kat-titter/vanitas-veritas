@@ -17,10 +17,11 @@ def wait(name, d, t0, chrome):                          # until the page posts i
         n = len([f for f in os.listdir(d) if f.startswith('c')]) if os.path.isdir(d) else 0
         if n == 0 and time.time() - t0 > 40: raise SystemExit(f'{name}: no captures after 40 s' + (': ' + open(log).read() if os.path.exists(log) else ''))
         if time.time() - t0 > 1800: raise SystemExit(f'{name}: timed out at {n} captures')
-def fingerprint():                                      # what a recording depends on besides its query: the page, the harness, the feed, the scale
+def fingerprint():                                      # what a recording depends on besides its query: everything the server hands the page, and the scale
     h = hashlib.sha256(serve.page().encode()); h.update(open(os.path.join(serve.HERE, 'harness.js'), 'rb').read())
-    for f in sorted(os.listdir(serve.FEED)): h.update(f.encode()); h.update(str(os.path.getsize(os.path.join(serve.FEED, f))).encode())
-    h.update(f'{serve.FEED} {DSF}'.encode()); return h.hexdigest()[:16]
+    h.update(json.dumps(serve.kinds()).encode())        # each frame's kind and words (data.js)
+    for f in sorted(os.listdir(serve.FEED)): h.update(f.encode()); h.update(open(os.path.join(serve.FEED, f), 'rb').read())   # the frames themselves: 129 x ~190 KB
+    h.update(str(DSF).encode()); return h.hexdigest()[:16]
 def query(name, params='', secs=387, extra=''):         # the page's query for a run: meta.json keeps it, so a sweep can tell a recording made with other settings
     return f'?spring=/feed/&solo&reservoir=off&h_run={name}&h_secs={secs}' + ''.join('&' + x for x in (params, extra) if x)
 def run(name, params='', secs=387, extra='', size=(1200, 900)):
