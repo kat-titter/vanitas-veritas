@@ -2,8 +2,8 @@
 """Record a list of basin configs one at a time, then score them (never both at once: the scorer is heavy).
   python3 sweep.py table                          the black paper's Figure 3 table and its six-minute pair
   python3 sweep.py <secs> name=params ...         any configs; params are the page's own, e.g. 'old=bloom=0&bubr=1'
-A run already recorded with the same settings (its meta.json keeps the query) is not recorded again; one made with other
-settings is; after a change to verse/sync.html, delete runs/ first. BASIN_SPRING=<a live spring's now.json>: the sweep
+A run already recorded with the same query, page, harness and feed (meta.json keeps the query and their fingerprint) is not
+recorded again; any change records it again. BASIN_SPRING=<a live spring's now.json>: the sweep
 stops before a recording if that spring has gone quiet, by the page's own rule for a spring that stopped."""
 import json, os, sys, time
 import run, score, serve
@@ -18,9 +18,12 @@ def spring_awake():
     if age > max(20, 8*every): sys.exit(f"the spring's last frame is {age:.0f} s old at {j['every']} s a frame: stopped before the next recording")
 if __name__ == '__main__':
     a = sys.argv[1:]
+    if not (a == ['table'] or (len(a) > 1 and a[0].isdigit() and all('=' in x for x in a[1:]))): sys.exit(__doc__)
+    code = run.fingerprint()
     todo = TABLE if a == ['table'] else [(x.split('=', 1)[0], int(a[0]), x.split('=', 1)[1]) for x in a[1:]]
     for name, secs, params in todo:
         meta = os.path.join(serve.RUNS, name, 'meta.json')
-        if os.path.exists(meta) and json.load(open(meta)).get('url') == run.query(name, params, secs): continue
+        old = json.load(open(meta)) if os.path.exists(meta) else {}
+        if old.get('url') == run.query(name, params, secs) and old.get('code') == code: continue
         spring_awake(); run.run(name, params, secs)
     for name, _, _ in todo: score.score(name)
