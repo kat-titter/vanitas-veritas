@@ -2,13 +2,17 @@
 // cadence, and posts one capture of the canvas per simulated second. Injected by serve.py before the page's own script.
 //   h_run   name of the run (captures land in runs/<h_run>/)        h_secs  seconds of basin to record
 //   h_fps   simulation steps per second (60, as a screen)             h_cap   captures per simulated second (1)
-//   h_cad   seconds between feed frames (3, the spring's)             h_n     frames in the stored feed
+//   h_cad   seconds between feed frames (3, the spring's)             h_n     frames poured (default: every frame kinds.json lists)
 //   h_from  first feed frame                                          h_meta  1: now.json carries kind (dream / waypoint / glide)
+//   h_seed  seed of the page's Math.random (1802; the bubbles land elsewhere with another)       h_w  capture width in px (800)
+//   h_light a,b: the light switched off at a seconds and on at b      h_cap0  second of the first capture (0)
+// Without kinds.json the page has no prompts and so no bloom timing: the run stops there, loudly, with no meta.json.
 (() => {
 const q = new URLSearchParams(location.search), RUN = q.get('h_run'); if (!RUN) return;
 const num = (k, d) => q.has(k) ? +q.get(k) : d;
-const SECS = num('h_secs', 60), FPS = num('h_fps', 60), CAP = num('h_cap', 1), CAD = num('h_cad', 3), N = num('h_n', 129), FROM = num('h_from', 0), META = num('h_meta', 0), CW = num('h_w', 800);
+const SECS = num('h_secs', 60), FPS = num('h_fps', 60), CAP = num('h_cap', 1), CAD = num('h_cad', 3), FROM = num('h_from', 0), META = num('h_meta', 0), CW = num('h_w', 800);
 const LIGHT = q.has('h_light') ? q.get('h_light').split(',').map(Number) : [], lightDone = [0, 0];   // h_light=a,b: the light switched off at a seconds and on again at b
+let N = num('h_n', Infinity);                                        // frames poured: from kinds.json once it loads (h_n overrides)
 const realST = window.setTimeout.bind(window), realFetch = window.fetch.bind(window);
 const T0 = 100000; let T = T0;                                  // virtual milliseconds
 performance.now = () => T;
@@ -43,7 +47,9 @@ const post = (path, body) => realFetch(path, { method:'POST', body });
 window.addEventListener('error', (e) => post(`/log?run=${RUN}`, 'error: ' + e.message));
 
 async function drive(){
-  try { KINDS = await (await realFetch('/kinds.json')).json(); } catch (e) { post(`/log?run=${RUN}`, 'no kinds.json, so no prompts and no bloom timing: ' + e); }
+  try { const r = await realFetch('/kinds.json'); if (!r.ok) throw new Error(await r.text()); KINDS = await r.json(); }
+  catch (e) { post(`/log?run=${RUN}`, 'no kinds.json, so no prompts and no bloom timing; nothing recorded: ' + e); return; }
+  if (!q.has('h_n')) N = KINDS.length;
   await new Promise((r) => realST(r, 400));
   const canvas = document.getElementById('c'), cap = document.createElement('canvas'), dt = 1000/FPS, total = Math.round(SECS*FPS), rows = [], w0 = new RealDate();
   cap.width = CW; cap.height = Math.round(CW*innerHeight/innerWidth); const cx = cap.getContext('2d');
@@ -61,7 +67,7 @@ async function drive(){
       cx.drawImage(canvas, 0, 0, cap.width, cap.height);
       const blob = await new Promise((r) => cap.toBlob(r, 'image/jpeg', 0.86));
       await post(`/cap?run=${RUN}&n=${n}`, blob);
-      const b = window.__basin || {}; rows.push({ n, t:+tv.toFixed(2), bloom:b.bloom || null, seq:b.seq, src:seqAt(), kind:KINDS && KINDS[seqAt()] ? KINDS[seqAt()].kind : null }); n++; }
+      const b = window.__basin || {}; rows.push({ n, t:+tv.toFixed(2), bloom:b.bloom || null, seq:b.seq, src:seqAt(), kind:KINDS[b.seq] ? KINDS[b.seq].kind : null }); n++; }   // kind: of the frame the page shows, not the one the feed offers next
     if (i % 20 === 0) await new Promise((r) => realST(r, 0));     // let the GPU catch up
   }
   await post(`/done?run=${RUN}`, JSON.stringify({ run:RUN, url:location.search, secs:SECS, fps:FPS, cad:CAD, wall:(new RealDate() - w0)/1000, w:innerWidth, h:innerHeight, dpr:devicePixelRatio, rows }));

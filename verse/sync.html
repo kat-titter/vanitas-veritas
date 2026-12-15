@@ -74,7 +74,7 @@ const LIGHT = params.get('light') !== '0';
 // the dream surfaces in blooms: for most of each walk the picture re-forms fast inside a front that opens from one spot, like a bubble swelling, and holds, sharp, while the
 // spring's dream lands; then the front lets go and the water takes the picture until the next. ?bloom=0: the old water, re-forming on a blind 60 s swell. ?bubr: the bubbles'
 // size (1: as before, up to almost half the basin; they hid the dream more than anything else), ?swirl and ?fold: the drain's vortex and the folds drawn into it (1: as before)
-// ?bon: where in a walk (0..1) the bloom opens; ?boff: how far into the next walk (0..1) it lets go; ?brate: how fast the picture re-forms inside it (1/s). A walk is WALK_FRAMES frames: 4*SEG in code/spring.py
+// ?bon: where in a walk (0..1) the bloom opens; ?boff: how far into the next walk (0..1) it lets go; ?brate: how fast the picture re-forms inside it (1/s). A walk is WALK_FRAMES frames: 4*SEG in code/spring.py (a face's walk, 4*SEG_F, is not timed by it)
 const BLOOM = params.get('bloom') !== '0', BUBR = knob('bubr', 0.5, 0.5, 0.05), SWIRL = knob('swirl', 1, 1), FOLD = knob('fold', 1, 1);
 const BLOOM_ON = knob('bon', 0.5, 0.5), BLOOM_OFF = knob('boff', 0.12, 0.12), BLOOM_RATE = knob('brate', 1.6, 1.6), WALK_FRAMES = 16;
 const VISC = knob('visc', 0, 14), THICK = knob('thick', 0, -0.15, -1), EASE = knob('ease', 0, 0.08), DISS = knob('diss', 0.35, 0.7), CONF = knob('conf', 0.01, 0), LOCK = knob('lock', 30, 12), KICK = knob('kick', 0.30, 0.12);   // the default: ketchup, stiff at rest, a hard push flows in one long ribbon (picked from a grid of honey, oobleck, ketchup)
