@@ -10,9 +10,10 @@ DSF = float(os.environ.get('BASIN_DSF', '1'))           # device pixel ratio of 
 NAME = re.compile(r'^[\w-][\w.-]*$')                    # a run's name is one folder under runs/: no separators, never '.' or '..'
 def wait(name, d, t0, chrome):                          # until the page posts its meta.json; loud when it never starts, Chrome dies or it runs past 30 min
     meta, log = os.path.join(d, 'meta.json'), os.path.join(d, 'log.txt')
-    while not os.path.exists(meta):
+    while True:
         time.sleep(2)
-        if chrome.poll() is not None and not os.path.exists(meta): raise SystemExit(f'{name}: Chrome exited ({chrome.returncode}) before the run finished')
+        if os.path.exists(meta): return
+        if chrome.poll() is not None: raise SystemExit(f'{name}: Chrome exited ({chrome.returncode}) before the run finished')
         n = len([f for f in os.listdir(d) if f.startswith('c')]) if os.path.isdir(d) else 0
         if n == 0 and time.time() - t0 > 40: raise SystemExit(f'{name}: no captures after 40 s' + (': ' + open(log).read() if os.path.exists(log) else ''))
         if time.time() - t0 > 1800: raise SystemExit(f'{name}: timed out at {n} captures')
