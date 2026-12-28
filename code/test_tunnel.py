@@ -7,6 +7,7 @@
 #   the watchdog  cloudflared exits, or stays up with no connection to Cloudflare: it alone is started again, the pointer rewritten
 #   the pointer   a write that fails is tried again, each wait twice the last, until it lands; an error line is not an address
 #   the stop rule tunnels that die young are started again at a doubling wait up to a cap; one that held puts the wait back
+#   the name      a tunnel whose name public DNS never carries is replaced, each next one given twice as long; a late name is waited for
 #   the way out   a plain kill of the spring stops its cloudflared too
 #   the log       --log keeps its file under the cap, with the part before in FILE.1
 #   the agent     code/sink.sh spring writes a launch agent that runs this spring, kept awake, public, logged, and removes it
@@ -14,7 +15,7 @@ import importlib.util, json, os, plistlib, re, shutil, signal, site, socket, sub
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-WAITS = dict(TUNNEL_LOOK=(0.05, 0.1), TUNNEL_DOWN=3, TUNNEL_AGAIN=(0.1, 0.8), TUNNEL_HELD=0.5, POINT_AGAIN=(0.1, 0.4))   # the spring's own waits, cut short; TUNNEL_DOWN still longer than a stand-in takes to start on a busy Mac
+WAITS = dict(TUNNEL_LOOK=(0.05, 0.1), TUNNEL_DOWN=3, TUNNEL_AGAIN=(0.1, 0.8), TUNNEL_HELD=0.5, POINT_AGAIN=(0.1, 0.4), TUNNEL_NAMED=(1, 4), NAME_LOOK=0.05)   # the spring's own waits, cut short; TUNNEL_DOWN still longer than a stand-in takes to start on a busy Mac
 
 # The stand-in cloudflared: each start is one life, read from plan.json (the last life repeats). It prints its address the way
 # cloudflared does, answers /ready on the --metrics port with cloudflared's own body (200 with a connection, 503 without), holds
@@ -85,11 +86,11 @@ def alive(pid):
 
 class Scene:
     """One spring's tunnel and no dream: tunnel() in a child process, the two stand-ins first on its PATH."""
-    def __init__(self, lives, gh_fail=0, waits=WAITS, token=None):
+    def __init__(self, lives, gh_fail=0, waits=WAITS, token=None, dns=None):
         self.d = tempfile.mkdtemp(prefix='tunnel_test_'); os.mkdir(os.path.join(self.d, 'bin'))
         for name, text in (('cloudflared', CLOUDFLARED), ('gh', GH)):
             write(os.path.join(self.d, 'bin', name), text, 0o755)
-        write(os.path.join(self.d, 'plan.json'), json.dumps({'lives': lives, 'gh_fail': gh_fail, 'waits': waits}))
+        write(os.path.join(self.d, 'plan.json'), json.dumps({'lives': lives, 'gh_fail': gh_fail, 'waits': waits, 'dns': dns or {}}))
         if token == 'unreadable': os.mkdir(os.path.join(self.d, 'github_token'))   # there, and open() cannot read it
         env = dict(os.environ, FAKE_DIR=self.d, PATH=os.path.join(self.d, 'bin') + os.pathsep + os.environ['PATH']); env.pop('SPRING_POINTER', None)
         self.out = open(os.path.join(self.d, 'log'), 'w')
@@ -106,10 +107,17 @@ class Scene:
         self.out.close(); shutil.rmtree(self.d)
 
 def drive(d):
-    """The child: the spring's tunnel() alone, its waits cut short, the pointer written through the stand-in gh."""
+    """The child: the spring's tunnel() alone, its waits cut short, the pointer written through the stand-in gh, and public DNS
+    stood in for from the plan's `dns`: per tunnel name true (there, the default), false (never there), null (cannot be
+    asked) or the seconds after the first ask at which it appears."""
     import spring
     spring.FEED = d                                 # no token file here, so point() goes through gh
-    for k, v in json.loads(read(os.path.join(d, 'plan.json')))['waits'].items(): setattr(spring, k, tuple(v) if isinstance(v, list) else v)
+    plan, first = json.loads(read(os.path.join(d, 'plan.json'))), {}
+    for k, v in plan['waits'].items(): setattr(spring, k, tuple(v) if isinstance(v, list) else v)
+    def named(host):
+        a = plan['dns'].get(host.split('.')[0], True)
+        return a if a is None or isinstance(a, bool) else time.time() - first.setdefault(host, time.time()) >= a
+    spring.named = named
     spring.tunnel(0)
     while True: time.sleep(0.05)
 
@@ -176,6 +184,35 @@ class Watchdog(unittest.TestCase):
         self.assertTrue(until(lambda: s.landed()[-1:] == [feed('next-fake-tunnel')]), s.read('log'))
         self.assertEqual(s.said(r'the next cloudflared starts in ([\d.]+) s'), ['0.2', '0.4', '0.1'])
 
+    def test_a_name_public_dns_never_carries_gets_a_new_tunnel(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit'), dict(addr='two-fake-tunnel', up=3600, then='exit')], dns={'one-fake-tunnel': False})
+        self.assertTrue(until(lambda: s.said(r'two-fake-tunnel\.trycloudflare\.com is in public DNS') and len(s.landed()) == 2), s.read('log'))
+        first, second = s.launches()
+        self.assertTrue(until(lambda: not alive(first), 10), 'the cloudflared whose name never appeared must be stopped'); self.assertTrue(alive(second))
+        self.assertTrue(s.said(r'one-fake-tunnel\.trycloudflare\.com is not in public DNS yet, so it reaches nobody; it is given 1 s'))
+        self.assertTrue(s.said(r'one-fake-tunnel\.trycloudflare\.com is still not in public DNS; stopping cloudflared \(pid %d\) for a new name' % first))
+        self.assertEqual(s.landed(), [feed('one-fake-tunnel'), feed('two-fake-tunnel')])   # the pointer is not held back for the name
+        self.assertEqual(s.said(r'next cloudflared starts in ([\d.]+) s'), ['0.2'])         # an unreachable tunnel held nothing: the wait doubles
+        self.assertIsNone(s.pr.poll())
+
+    def test_each_name_given_up_doubles_the_patience(self):
+        s = self.scene([dict(addr=a, up=3600, then='exit') for a in ('one-fake-tunnel', 'two-fake-tunnel', 'three-fake-tunnel', 'four-fake-tunnel', 'five-fake-tunnel')],
+                       dns={'one-fake-tunnel': False, 'two-fake-tunnel': False, 'three-fake-tunnel': False, 'four-fake-tunnel': False})
+        self.assertTrue(until(lambda: s.said(r'five-fake-tunnel\.trycloudflare\.com is in public DNS'), 60), s.read('log'))
+        self.assertEqual(s.said(r'it is given ([\d.]+) s'), ['1', '2', '4', '4'])            # doubled up to the cap
+
+    def test_a_name_that_appears_late_is_waited_for(self):   # the control: a slow name inside the patience costs no tunnel
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')], dns={'one-fake-tunnel': 0.4})
+        self.assertTrue(until(lambda: s.said(r'one-fake-tunnel\.trycloudflare\.com is in public DNS')), s.read('log'))
+        self.assertTrue(s.said(r'is not in public DNS yet')); time.sleep(1.5)
+        self.assertEqual(len(s.launches()), 1); self.assertTrue(alive(s.launches()[0]))
+
+    def test_dns_that_cannot_be_asked_costs_no_tunnel(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')], dns={'one-fake-tunnel': None})
+        self.assertTrue(until(lambda: s.landed() == [feed('one-fake-tunnel')]), s.read('log')); time.sleep(2.5)   # well past the patience of 1 s
+        self.assertEqual(len(s.launches()), 1); self.assertTrue(alive(s.launches()[0]))
+        self.assertFalse(s.said(r'public DNS'))
+
     def test_a_plain_kill_stops_cloudflared_too(self):
         s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')])
         self.assertTrue(until(lambda: s.landed() == [feed('one-fake-tunnel')]), s.read('log'))
@@ -236,6 +273,43 @@ class Parts(unittest.TestCase):                              # the keeper's part
             spring.FEED = old
             if env is not None: os.environ['SPRING_POINTER'] = env
 
+    def test_the_answer_of_public_dns_is_read_three_ways(self):
+        import http.client, spring
+        class Dns:
+            body = b''
+            def __init__(self, host, timeout): self.asked = host
+            def request(self, method, path, headers):
+                if isinstance(Dns.body, Exception): raise Dns.body
+                Dns.path = path
+            def getresponse(self): return type('R', (), {'read': staticmethod(lambda: Dns.body)})
+            def close(self): pass
+        old = http.client.HTTPSConnection; http.client.HTTPSConnection = Dns
+        try:
+            for body, want in ((b'{"Status":0,"Answer":[{"name":"x","type":1,"data":"104.16.230.132"}]}', True), (b'{"Status":3}', False),
+                               (b'{"Status":2}', None), (b'{"Status":0}', None), (b'<html>a captive portal</html>', None), (b'[]', None),
+                               (OSError('no route'), None), (http.client.RemoteDisconnected('cut'), None)):
+                Dns.body = body; self.assertIs(spring.named('one-fake-tunnel.trycloudflare.com'), want, body)
+            self.assertEqual(Dns.path, '/dns-query?name=one-fake-tunnel.trycloudflare.com&type=A')
+        finally: http.client.HTTPSConnection = old
+
+    def test_a_name_is_asked_for_until_it_is_there_and_no_more(self):
+        import spring
+        asked, answers, clock = [], [None, False, False, True], [1000.0]
+        def named(host): asked.append((clock[0], host)); return answers[min(len(asked), len(answers)) - 1]
+        old = spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED
+        spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = named, type('T', (), {'monotonic': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), 30, (900, 7200)
+        try:
+            n, gone = spring.Name(), []
+            for _ in range(300): gone.append(self.quiet(n.look, 'https://one-fake-tunnel.trycloudflare.com')); clock[0] += 1
+            self.assertEqual([t for t, _ in asked], [1000.0, 1030.0, 1060.0, 1090.0])   # every 30 s, and not once it is there
+            self.assertEqual(set(gone), {False}); self.assertEqual(n.patience, 900)
+            answers[:] = [False]; asked.clear()                 # the next tunnel's name never comes
+            gone = []
+            for _ in range(1000): gone.append(self.quiet(n.look, 'https://two-fake-tunnel.trycloudflare.com')); clock[0] += 1
+            self.assertEqual(gone.index(True), 900)             # first ask at 1300, given up at the ask 900 s later
+            self.assertEqual(n.patience, 1800)                  # and the next is given twice as long
+        finally: spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = old
+
     def test_cloudflared_is_stopped_however_the_watch_ends(self):
         import spring
         d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d); exe = os.path.join(d, 'cloudflared')
@@ -249,9 +323,9 @@ class Parts(unittest.TestCase):                              # the keeper's part
         old = socket.socket, spring.watch_tunnel; socket.socket, spring.watch_tunnel = Port, watch
         try:
             now = []
-            with self.assertRaises(PermissionError): self.quiet(spring.one_tunnel, exe, 0, now, spring.Pointer())
+            with self.assertRaises(PermissionError): self.quiet(spring.one_tunnel, exe, 0, now, spring.Pointer(), spring.Name())
             self.assertIsNotNone(now[0].poll(), 'the cloudflared that was started must be stopped')
-            self.assertEqual(self.quiet(spring.one_tunnel, os.path.join(d, 'not-there'), 0, now, spring.Pointer()), 0.)   # one that cannot start is a tunnel that held 0 s
+            self.assertEqual(self.quiet(spring.one_tunnel, os.path.join(d, 'not-there'), 0, now, spring.Pointer(), spring.Name()), 0.)   # one that cannot start is a tunnel that held 0 s
         finally: socket.socket, spring.watch_tunnel = old
 
 class Log(unittest.TestCase):

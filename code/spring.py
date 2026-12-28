@@ -276,10 +276,14 @@ def log_to(path, cap=4 << 20, every=60):
 
 # ---- the public tunnel. One keeper thread starts cloudflared, asks it whether Cloudflare still holds the tunnel, and when it
 # does not, starts cloudflared again alone: the model stays loaded and the dream goes on. Every step is one dated line.
+# A connection is not yet a reachable address: public DNS carries a new tunnel's name some minutes later (Name).
 TUNNEL_LOOK = (2, 15)       # seconds between looks at cloudflared's own /ready: while it has no connection; while it has one
 TUNNEL_DOWN = 60            # seconds without a connection before cloudflared is started again; it mends shorter drops itself
 TUNNEL_AGAIN = (5, 300)     # seconds before the next cloudflared: doubled each time a tunnel dies young, so never a tight loop
 TUNNEL_HELD = 600           # a tunnel that had a connection this long did not die young: the wait goes back to the first
+TUNNEL_NAMED = (900, 7200)  # seconds a connected tunnel may wait for public DNS to carry its name before a new one is started: a new name
+                            # took 208 s on 28 Dec 2026; doubled each time one is given up, so a slower Cloudflare is still outwaited
+NAME_LOOK = 30              # seconds between asks of public DNS while the name is not there yet
 POINT_AGAIN = (15, 900)     # seconds before the pointer is tried again: doubled after each failure (GitHub down, the network away)
 
 def tunnel(port):
@@ -296,10 +300,10 @@ def tunnel(port):
 def keep_tunnel(exe, port, now):
     """For as long as the spring runs: one cloudflared after another (one_tunnel), with a wait between them that doubles while
     tunnels die young and goes back to the first after one that held."""
-    pointer, wait = Pointer(), TUNNEL_AGAIN[0]
+    pointer, name, wait = Pointer(), Name(), TUNNEL_AGAIN[0]
     try:
         while True:
-            up = one_tunnel(exe, port, now, pointer)
+            up = one_tunnel(exe, port, now, pointer, name)
             wait = TUNNEL_AGAIN[0] if up >= TUNNEL_HELD else min(2*wait, TUNNEL_AGAIN[1])
             say(f'public: the next cloudflared starts in {wait:g} s'); time.sleep(wait)
     except Exception:                                       # a keeper that died would leave the spring dreaming to nobody: stop whole,
@@ -309,9 +313,10 @@ def keep_tunnel(exe, port, now):
             for pr in now: pr.terminate()
         finally: os._exit(1)
 
-def one_tunnel(exe, port, now, pointer):
+def one_tunnel(exe, port, now, pointer, name):
     """Start cloudflared with a metrics port of its own, stay with it while its tunnel lives, then stop it, however the stay
-    ended: none is ever left running beside the next. Returns the seconds its tunnel had a connection, 0 if it could not start."""
+    ended: none is ever left running beside the next. Returns the seconds its tunnel had a connection, 0 if it could not start
+    or its name never reached public DNS."""
     import socket, subprocess
     try:
         with socket.socket() as s: s.bind(('127.0.0.1', 0)); metrics = s.getsockname()[1]   # free now: /ready there is this cloudflared's, not another's
@@ -321,7 +326,7 @@ def one_tunnel(exe, port, now, pointer):
     now[:] = [pr]; seen, news = [], threading.Event()
     say(f'public: cloudflared started (pid {pr.pid}; it answers on http://127.0.0.1:{metrics}/ready)')
     reader = threading.Thread(target=read_address, args=(pr, seen, news), daemon=True); reader.start()
-    try: return watch_tunnel(pr, metrics, seen, news, pointer)
+    try: return watch_tunnel(pr, metrics, seen, news, pointer, name)
     finally:
         pr.terminate()
         try: pr.wait(10)
@@ -357,18 +362,54 @@ class Link:
     def lost(self): return self.down is not None and time.monotonic() - self.down >= TUNNEL_DOWN
     def held(self): return self.up + (time.monotonic() - self.since if self.down is None else 0.)
 
-def watch_tunnel(pr, metrics, seen, news, pointer):
-    """Stay with one cloudflared until it exits, or has had no connection to Cloudflare for TUNNEL_DOWN seconds: a quick tunnel
-    Cloudflare has dropped never comes back, cloudflared only retries for ever. While it has a connection the pointer is kept
-    on its address. Returns the seconds it had one."""
-    link = Link()
-    while pr.poll() is None and not link.lost():
+def watch_tunnel(pr, metrics, seen, news, pointer, name):
+    """Stay with one cloudflared until it exits, has had no connection to Cloudflare for TUNNEL_DOWN seconds (a quick tunnel
+    Cloudflare has dropped never comes back, cloudflared only retries for ever), or public DNS still lacks its name after the
+    name's patience. While it has a connection the pointer is kept on its address: at once, not when the name appears, since
+    the site takes 40 to 90 s to publish a pointer and that runs inside the wait for the name. Returns the seconds it had a
+    connection, 0 when its name never appeared."""
+    link, gone = Link(), False
+    while pr.poll() is None and not link.lost() and not gone:
         news.wait(TUNNEL_LOOK[link.down is None]); news.clear()   # woken early by a new address, or by cloudflared's exit
         n = ready(metrics); link.look(n, (seen or ['cloudflared printed no address'])[-1])
-        if n and seen: pointer.aim(seen[-1] + '/feed/'); pointer.tick()
-    say(f'public: cloudflared exited ({pr.returncode})' if pr.poll() is not None else
-        f'public: no connection for {TUNNEL_DOWN} s; stopping cloudflared (pid {pr.pid}), the spring dreams on')
-    return link.held()
+        if n and seen: pointer.aim(seen[-1] + '/feed/'); pointer.tick(); gone = name.look(seen[-1])
+    say('public: ' + (f'cloudflared exited ({pr.returncode})' if pr.poll() is not None else
+                      f'{name.host} is still not in public DNS; stopping cloudflared (pid {pr.pid}) for a new name, the spring dreams on' if gone else
+                      f'no connection for {TUNNEL_DOWN} s; stopping cloudflared (pid {pr.pid}), the spring dreams on'))
+    return 0. if gone else link.held()
+
+def named(host):
+    """Whether public DNS carries this name, asked of 1.1.1.1 over HTTPS so that neither this Mac's resolver nor its cache
+    answers: True; False when the answer is that there is no such name; None when it could not be asked or said neither."""
+    import http.client
+    c = http.client.HTTPSConnection('1.1.1.1', timeout=5)
+    try:
+        c.request('GET', f'/dns-query?name={host}&type=A', headers={'accept': 'application/dns-json'})
+        a = json.loads(c.getresponse().read())
+        return True if a.get('Answer') else False if a.get('Status') == 3 else None
+    except (OSError, http.client.HTTPException, ValueError, AttributeError): return None
+    finally: c.close()
+
+class Name:
+    """Whether visitors can find the tunnel. cloudflared has its connection minutes before public DNS carries the new name, and
+    until then the address reaches nobody while /ready says all is well. look(address) asks every NAME_LOOK seconds until the
+    name is there and says when it is; it returns True once the name has been missing for the patience, and the next name is
+    given twice as long, back to the first once one appears. An answer that could not be had counts for nothing. One Name for
+    all the tunnels, as the patience outlives each."""
+    def __init__(self): self.host, self.patience = None, TUNNEL_NAMED[0]
+    def look(self, address):                                # from the keeper's thread, while the tunnel has a connection
+        host, t = address.split('//')[-1], time.monotonic()
+        if host != self.host: self.host, self.there, self.first, self.due, self.missing = host, False, t, 0., None
+        if self.there or t < self.due: return False
+        there, self.due = named(host), t + NAME_LOOK
+        if there:
+            self.there, self.patience = True, TUNNEL_NAMED[0]
+            say(f'public: {host} is in public DNS {t - self.first:.0f} s after its connection: visitors can reach it')
+        elif there is False and self.missing is None:
+            self.missing = t; say(f'public: {host} is not in public DNS yet, so it reaches nobody; it is given {self.patience:g} s')
+        elif there is False and t - self.missing >= self.patience:
+            self.patience = min(2*self.patience, TUNNEL_NAMED[1]); return True
+        return False
 
 class Pointer:
     """Where the public basin is told to look, written until it lands: aim(feed) names the address; tick() starts a try when
