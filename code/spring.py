@@ -534,20 +534,33 @@ def flow(K, k, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inb
     arriving or leaving turns the walk where it is (Cut); a GPU error starts it again from the last dream."""
     import torch
     from latent import catmull
-    knots, seg, first, cycle, measured, jump = [K], 0, True, 0, False, [False]   # knots in path order: ... w3, K, w1, w2, w3, K' ...; stretch seg: knots[seg] to [seg+1]
+    knots, seg = [K], 0             # knots in path order: ... w3, K, w1, w2, w3, K' ...; stretch seg runs from knots[seg] to knots[seg + 1]
+    first = True                    # the walk's first frame is already in the water
+    jump = False                    # someone just came or went: the next dream goes straight into the water, no walk to it
+    cycle, measured = 0, False      # dreams walked; whether ema holds a measured pace yet
+    def turn(z, words, E, seed, ip):                    # the walk turns from this place: a knot of its own, kept by the Cut
+        return Cut(Knot(z=z, words=words, E=E, pull=None, seed=seed, key=True, mj=False, ip=ip))
+    def hand_back():
+        if dev == 'mps': torch.mps.empty_cache()
     while True:
         try:
-            wait_tap(); t0 = time.time(); B = keyframe(K, k, inbox); k += 1; t_key = time.time() - t0; busy, made, seen = t_key, 0, None
-            if jump[0]:                                 # someone just came or went: the new dream goes straight into the water, no walk to it
-                jump[0] = False; frames.put((dec(B.z), B.words)); K = B; knots, seg, first = [K], 0, True
-                print(time.strftime('%H:%M:%S'), f'{t_key:.1f}s  {B.words}   poured at once', flush=True); continue
-            jump[0] = False
+            wait_tap()
+            t0 = time.time(); B = keyframe(K, k, inbox); k += 1; t_key = time.time() - t0
+            busy, made, seen = t_key, 0, None           # GPU seconds this dream, frames it made, its light and warmth
+            if jump:
+                jump = False
+                frames.put((dec(B.z), B.words))
+                K = B; knots, seg, first = [K], 0, True
+                print(time.strftime('%H:%M:%S'), f'{t_key:.1f}s  {B.words}   poured at once', flush=True)
+                continue
+            faced = getattr(B, 'ip', None) is not None   # this dream is of the face at the sink
             det = detour(K, B)[0]
-            nseg = SEG_F if getattr(B, 'ip', None) is not None else SEG
+            nseg = SEG_F if faced else SEG
             for n in range(3):
                 wait_tap()
-                if OREF and getattr(B, 'ip', None) is None and take_face() is not None:   # someone arrived while the walk was being dreamed
-                    at = knots[min(seg, len(knots) - 1)]; raise Cut(Knot(z=at.z, words=at.words, E=getattr(at, 'E', K.E), pull=None, seed=B.seed, key=True, mj=False, ip=None))
+                if OREF and not faced and take_face() is not None:   # someone arrived while the walk was being dreamed
+                    at = knots[min(seg, len(knots) - 1)]
+                    raise turn(at.z, at.words, getattr(at, 'E', K.E), B.seed, None)
                 if n == 1 and FACES and not OREF:       # without the omni reference, the face's picture surfaces on the way, then gets its dream
                     ref = take_face()
                     if ref is not None: det = detour(K, B, ref[0])[0]
@@ -555,32 +568,37 @@ def flow(K, k, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inb
                 if n == 2: knots.append(B)
                 while len(knots) > seg + 2:             # a stretch is drawn once the knot after its end exists
                     win = [knots[max(seg - 1, 0)]] + knots[seg:seg + 3]
+                    path = [x.z for x in win]
                     for i in range(nseg):
                         if first and i == 0: continue   # the first still was poured at once
-                        if OREF and (getattr(B, 'ip', None) is None) == (take_face() is not None):   # someone arrived, or left: turn from here
-                            z = catmull(i/nseg, *[x.z for x in win]); raise Cut(Knot(z=z, words=win[2].words.replace(' --oref you', ''), E=getattr(win[2], 'E', B.E), pull=None,
-                                                    seed=B.seed, key=True, mj=False, ip=getattr(B, 'ip', None)))
-                        wait_tap(); t0 = time.time(); im = dec(catmull(i/nseg, *[x.z for x in win])); busy += time.time() - t0
+                        if OREF and (take_face() is not None) != faced:   # someone arrived, or left: turn from here
+                            words = win[2].words.replace(' --oref you', '')
+                            raise turn(catmull(i/nseg, *path), words, getattr(win[2], 'E', B.E), B.seed, getattr(B, 'ip', None))
+                        wait_tap()
+                        t0 = time.time(); im = dec(catmull(i/nseg, *path)); busy += time.time() - t0
                         if i == 0 and win[1].key and not win[1].mj: seen = watch(im)
                         frames.put((im, (win[2] if i else win[1]).words)); made += 1
                     seg += 1; first = False
-                    if dev == 'mps': torch.mps.empty_cache()
-            d = max(seg - 1, 0); del knots[:d]; seg -= d
+                    hand_back()
+            walked = max(seg - 1, 0); del knots[:walked]; seg -= walked   # keep only the knots the next stretch still curves through
             if cycle and made and not B.mj:             # paced by dreamed stretches; her images cost no dream, and would pour too fast
-                ema[0] = 0.6*ema[0] + 0.4*busy/made if measured else busy/made; measured = True
+                ema[0] = 0.6*ema[0] + 0.4*busy/made if measured else busy/made
+                measured = True
             cycle += 1
-            lw = f'   last dream light {seen[0]:.0f}, warm {seen[1]:.3f}' if seen else ''
-            if dev == 'mps': lw += f'   GPU memory {torch.mps.driver_allocated_memory()/2**30:.1f} GB'
-            print(f'{t_key:.1f}s  {B.words}   {busy/max(made, 1):.2f}s a frame, pouring every {cadence():.2f}s{lw}', flush=True)
+            note = f'   last dream light {seen[0]:.0f}, warm {seen[1]:.3f}' if seen else ''
+            if dev == 'mps': note += f'   GPU memory {torch.mps.driver_allocated_memory()/2**30:.1f} GB'
+            print(f'{t_key:.1f}s  {B.words}   {busy/max(made, 1):.2f}s a frame, pouring every {cadence():.2f}s{note}', flush=True)
             K = B
         except Cut as c:                            # a face came or went: the walk turns where it is, and what was queued is let go
             while True:
                 try: frames.get_nowait()
                 except queue.Empty: break
-            K = c.args[0]; knots, seg, first = [K], 0, True; jump[0] = True; print(time.strftime('%H:%M:%S'), 'the walk turns: ' + ('toward the face at the sink' if K.ip is None else 'away from it: the face at the sink has gone'), flush=True)
+            K = c.args[0]; knots, seg, first = [K], 0, True; jump = True
+            where = 'toward the face at the sink' if K.ip is None else 'away from it: the face at the sink has gone'
+            print(time.strftime('%H:%M:%S'), 'the walk turns: ' + where, flush=True)
         except Exception as e:                      # one GPU error must not stop the water: start again from the last dream
             print(f'the spring stumbled ({e!r}); on again from the last dream', flush=True)
-            if dev == 'mps': torch.mps.empty_cache()
+            hand_back()
             time.sleep(1); knots, seg, first = [K], 0, True
 
 def main():
