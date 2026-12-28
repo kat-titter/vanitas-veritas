@@ -34,7 +34,8 @@ spring_agent() {  # the spring's agent, kept awake with caffeinate's flags in $1
 load() {  # start each agent now and at every login; one that is running is stopped first, and given half a minute to be gone
   local l i
   for l in "$@"; do
-    if launchctl bootout gui/$(id -u)/$l 2>/dev/null; then for i in $(seq 30); do launchctl print gui/$(id -u)/$l >/dev/null 2>&1 || break; sleep 1; done; fi
+    launchctl bootout gui/$(id -u)/$l 2>/dev/null || true   # it may answer that the stop is still under way: wait either way
+    for i in $(seq 30); do launchctl print gui/$(id -u)/$l >/dev/null 2>&1 || break; sleep 1; done
     launchctl bootstrap gui/$(id -u) "$LA/$l.plist"
   done
 }
@@ -56,6 +57,8 @@ case "${1:-}" in
     [ -x "$PY" ] || PY=$(command -v python3) || { echo "python3 not found."; exit 1; }   # no venv of the sink's: this shell's python3, by its full path
     "$PY" -c "import importlib.util as u, sys; sys.exit(any(u.find_spec(m) is None for m in ('torch', 'diffusers')))" \
       || { echo "$PY has no torch and diffusers: run bash code/setup_sink.sh first."; exit 1; }
+    "$PY" -c "import sys; sys.path.insert(0, 'code'); import spring; sys.exit(not spring.tool('cloudflared'))" \
+      || { echo "cloudflared not found, so the spring could not be public: run bash code/setup_sink.sh first."; exit 1; }
     spring_agent -i; load $SPRING
     echo "Installed: the spring starts now, at every login, and again whenever it stops. Its log: $LOG/$SPRING.log"
     echo "It starts at login, not at power-on: after a restart the water waits until someone logs in." ;;
@@ -63,7 +66,8 @@ case "${1:-}" in
     for l in $SPRING $SCREEN; do launchctl print gui/$(id -u)/$l 2>/dev/null | grep -E '^\s*(state|pid) =' | sed "s/^/$l: /" || echo "$l: not installed"; done
     tail -n 5 "$LOG/$SPRING.log" 2>/dev/null || true ;;
   restart)
-    for l in $SPRING $SCREEN; do if launchctl print gui/$(id -u)/$l >/dev/null 2>&1; then launchctl kickstart -k gui/$(id -u)/$l; fi; done; echo "Restarted." ;;
+    n=0; for l in $SPRING $SCREEN; do if launchctl print gui/$(id -u)/$l >/dev/null 2>&1; then launchctl kickstart -k gui/$(id -u)/$l; n=$((n + 1)); fi; done
+    if [ $n -gt 0 ]; then echo "Restarted."; else echo "Nothing to restart: not installed."; exit 1; fi ;;
   remove)
     for l in $SPRING $SCREEN; do launchctl bootout gui/$(id -u)/$l 2>/dev/null || true; rm -f "$LA/$l.plist"; done; echo "Removed." ;;
   *) sed -n '2,9p' "$0" ;;

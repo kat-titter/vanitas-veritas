@@ -85,11 +85,12 @@ def alive(pid):
 
 class Scene:
     """One spring's tunnel and no dream: tunnel() in a child process, the two stand-ins first on its PATH."""
-    def __init__(self, lives, gh_fail=0, waits=WAITS):
+    def __init__(self, lives, gh_fail=0, waits=WAITS, token=None):
         self.d = tempfile.mkdtemp(prefix='tunnel_test_'); os.mkdir(os.path.join(self.d, 'bin'))
         for name, text in (('cloudflared', CLOUDFLARED), ('gh', GH)):
             write(os.path.join(self.d, 'bin', name), text, 0o755)
         write(os.path.join(self.d, 'plan.json'), json.dumps({'lives': lives, 'gh_fail': gh_fail, 'waits': waits}))
+        if token == 'unreadable': os.mkdir(os.path.join(self.d, 'github_token'))   # there, and open() cannot read it
         env = dict(os.environ, FAKE_DIR=self.d, PATH=os.path.join(self.d, 'bin') + os.pathsep + os.environ['PATH']); env.pop('SPRING_POINTER', None)
         self.out = open(os.path.join(self.d, 'log'), 'w')
         self.pr = subprocess.Popen([sys.executable, os.path.abspath(__file__), 'drive', self.d], env=env, stdout=self.out, stderr=subprocess.STDOUT)
@@ -151,6 +152,18 @@ class Watchdog(unittest.TestCase):
         self.assertEqual(len(s.said(r'could not point here')), 2)
         self.assertEqual(len(s.launches()), 1, 'a pointer that fails must not restart cloudflared')
 
+    def test_an_unreadable_token_leaves_the_one_tunnel_up(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')], token='unreadable')
+        self.assertTrue(until(lambda: len(s.said(r'the pointer is tried again in')) >= 3), s.read('log'))
+        self.assertTrue(s.said(r'public basin: the token could not be read'))
+        self.assertEqual(len(s.launches()), 1, 'a pointer that cannot be written must not restart, or leave behind, a cloudflared')
+        self.assertTrue(alive(s.launches()[0])); self.assertIsNone(s.pr.poll())
+
+    def test_an_address_with_no_connection_is_never_pointed_at(self):
+        s = self.scene([dict(addr='never-up-tunnel', then='drop')])
+        self.assertTrue(until(lambda: len(s.said(r'no connection for 3 s; stopping cloudflared')) >= 2), s.read('log'))
+        self.assertEqual(s.puts(), []); self.assertTrue(s.said(r'veritas, public: https://never-up-tunnel'))
+
     def test_restarts_back_off(self):
         s = self.scene([dict(error=True, then='exit')])     # every cloudflared dies at once, as with the network away
         self.assertTrue(until(lambda: len(s.launches()) >= 6), s.read('log'))
@@ -190,7 +203,7 @@ class Parts(unittest.TestCase):                              # the keeper's part
         tries, answers, clock = [], [False, False, False, True], [1000.0]
         def point(feed): tries.append((clock[0], feed)); return answers[len(tries) - 1]
         old = spring.point, spring.time, spring.POINT_AGAIN
-        spring.point, spring.time, spring.POINT_AGAIN = point, type('T', (), {'time': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), (15, 40)
+        spring.point, spring.time, spring.POINT_AGAIN = point, type('T', (), {'monotonic': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), (15, 40)
         try:
             p = spring.Pointer(); p.aim('A')
             for _ in range(200): self.quiet(p.tick); clock[0] += 1      # a tick a second: tried at 0, then 15, 30 and 40 s after the failures before
@@ -200,9 +213,28 @@ class Parts(unittest.TestCase):                              # the keeper's part
             self.assertEqual(tries[-1], (1200.0, 'B'))
         finally: spring.point, spring.time, spring.POINT_AGAIN = old
 
+    def test_cloudflared_is_stopped_however_the_watch_ends(self):
+        import spring
+        d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d); exe = os.path.join(d, 'cloudflared')
+        write(exe, '#!/bin/sh\nexec sleep 60\n', 0o755)
+        class Port:                                              # the free-port pick without a socket, so this runs where none is allowed
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def bind(self, a): pass
+            def getsockname(self): return ('127.0.0.1', 1)
+        def watch(*a): raise PermissionError('something in the watch failed')
+        old = socket.socket, spring.watch_tunnel; socket.socket, spring.watch_tunnel = Port, watch
+        try:
+            now = []
+            with self.assertRaises(PermissionError): self.quiet(spring.one_tunnel, exe, 0, now, spring.Pointer())
+            self.assertIsNotNone(now[0].poll(), 'the cloudflared that was started must be stopped')
+            self.assertEqual(self.quiet(spring.one_tunnel, os.path.join(d, 'not-there'), 0, now, spring.Pointer()), 0.)   # one that cannot start is a tunnel that held 0 s
+        finally: socket.socket, spring.watch_tunnel = old
+
 class Log(unittest.TestCase):
     def test_log_stays_under_its_cap(self):
         d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d); f = os.path.join(d, 'logs', 'spring.log')
+        os.mkdir(os.path.dirname(f)); write(f, 'left by a spring that died young\n'*100)   # over the cap before this one starts
         code = ("import sys, time; sys.path.insert(0, %r); import spring; spring.log_to(%r, cap=2000, every=0.05)\n"
                 "for i in range(120): print('line %%03d ' %% i + 'x'*91, flush=True); time.sleep(0.01)\n"
                 "sys.stderr.write('the last word\\n'); time.sleep(0.3)") % (HERE, f)
@@ -216,7 +248,7 @@ class Log(unittest.TestCase):
         self.assertTrue(all(len(x) == 100 for x in kept)); self.assertGreater(len(kept), 20)
         self.assertEqual([int(x[5:8]) for x in kept], list(range(int(kept[0][5:8]), int(kept[0][5:8]) + len(kept))))
 
-@unittest.skipUnless(sys.platform == 'darwin' and all(importlib.util.find_spec(m) for m in ('torch', 'diffusers')), 'the agent is for a Mac that can dream')
+@unittest.skipUnless(sys.platform == 'darwin' and all(importlib.util.find_spec(m) for m in ('torch', 'diffusers')) and shutil.which('cloudflared'), 'the agent is for a Mac that can dream in public')
 class Agent(unittest.TestCase):
     def test_sink_sh_spring_writes_and_removes_the_agent(self):
         d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d); os.mkdir(os.path.join(d, 'bin'))

@@ -251,9 +251,9 @@ def log_to(path, cap=4 << 20, every=60):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)   # appended: emptying the file leaves no hole before the next line
     os.dup2(fd, 1); os.dup2(fd, 2)
     def trim():
-        while True:
-            time.sleep(every)
+        while True:                                         # looked at before the first wait: a spring that keeps dying young is capped too
             if os.fstat(fd).st_size > cap: shutil.copyfile(path, path + '.1'); os.ftruncate(fd, 0)
+            time.sleep(every)
     threading.Thread(target=trim, daemon=True).start()
 
 # ---- the public tunnel. One keeper thread starts cloudflared, asks it whether Cloudflare still holds the tunnel, and when it
@@ -281,32 +281,34 @@ def keep_tunnel(exe, port, now):
     pointer, wait = Pointer(), TUNNEL_AGAIN[0]
     try:
         while True:
-            try: up = one_tunnel(exe, port, now, pointer)
-            except OSError as e: up = 0; say(f'public: cloudflared could not be started ({e})')
+            up = one_tunnel(exe, port, now, pointer)
             wait = TUNNEL_AGAIN[0] if up >= TUNNEL_HELD else min(2*wait, TUNNEL_AGAIN[1])
             say(f'public: the next cloudflared starts in {wait:g} s'); time.sleep(wait)
     except Exception:                                       # a keeper that died would leave the spring dreaming to nobody: stop whole,
         import traceback                                    # as the spring did before it had a keeper, and be started again
-        traceback.print_exc(); say('public: the tunnel keeper failed; stopping so the spring starts again whole')
-        for pr in now: pr.terminate()
-        os._exit(1)
+        try:
+            traceback.print_exc(); say('public: the tunnel keeper failed; stopping so the spring starts again whole')
+            for pr in now: pr.terminate()
+        finally: os._exit(1)
 
 def one_tunnel(exe, port, now, pointer):
-    """Start cloudflared with a metrics port of its own, stay with it while its tunnel lives, then stop it. Returns the seconds
-    its tunnel had a connection."""
+    """Start cloudflared with a metrics port of its own, stay with it while its tunnel lives, then stop it, however the stay
+    ended: none is ever left running beside the next. Returns the seconds its tunnel had a connection, 0 if it could not start."""
     import socket, subprocess
-    with socket.socket() as s: s.bind(('127.0.0.1', 0)); metrics = s.getsockname()[1]   # free now: /ready there is this cloudflared's, not another's
-    pr = subprocess.Popen([exe, 'tunnel', '--no-autoupdate', '--metrics', f'127.0.0.1:{metrics}', '--url', f'http://127.0.0.1:{port}'],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        with socket.socket() as s: s.bind(('127.0.0.1', 0)); metrics = s.getsockname()[1]   # free now: /ready there is this cloudflared's, not another's
+        pr = subprocess.Popen([exe, 'tunnel', '--no-autoupdate', '--metrics', f'127.0.0.1:{metrics}', '--url', f'http://127.0.0.1:{port}'],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    except OSError as e: say(f'public: cloudflared could not be started ({e})'); return 0.
     now[:] = [pr]; seen, news = [], threading.Event()
-    say(f'public: cloudflared started (pid {pr.pid})')
+    say(f'public: cloudflared started (pid {pr.pid}; it answers on http://127.0.0.1:{metrics}/ready)')
     reader = threading.Thread(target=read_address, args=(pr, seen, news), daemon=True); reader.start()
-    up = watch_tunnel(pr, metrics, seen, news, pointer)
-    pr.terminate()
-    try: pr.wait(10)
-    except subprocess.TimeoutExpired: pr.kill(); pr.wait()
-    reader.join(5)
-    return up
+    try: return watch_tunnel(pr, metrics, seen, news, pointer)
+    finally:
+        pr.terminate()
+        try: pr.wait(10)
+        except subprocess.TimeoutExpired: pr.kill(); pr.wait()
+        reader.join(5)
 
 def read_address(pr, seen, news):
     """cloudflared's own lines: each new public address goes into seen. It repeats its address on every reconnect; a quick
@@ -326,15 +328,16 @@ def ready(metrics):
     finally: c.close()
 
 class Link:
-    """Whether one cloudflared has a connection to Cloudflare, by its own /ready: since when it has none, and the seconds it has had one."""
-    def __init__(self): self.up, self.since, self.down = 0., None, time.time()
+    """Whether one cloudflared has a connection to Cloudflare, by its own /ready: since when it has none, and the seconds it has
+    had one. On the clock that only goes forward, as the pointer's waits are: a corrected wall clock changes neither."""
+    def __init__(self): self.up, self.since, self.down = 0., None, time.monotonic()
     def look(self, n, address):                             # n connections ready now: say so when that changed
         if n and self.down is not None:
-            self.down, self.since = None, time.time(); say(f'public: the tunnel is up ({n} ready): {address}')
+            self.down, self.since = None, time.monotonic(); say(f'public: the tunnel is up ({n} ready): {address}')
         elif not n and self.down is None:
-            self.down = time.time(); self.up += self.down - self.since; say('public: the tunnel has no connection to Cloudflare')
-    def lost(self): return self.down is not None and time.time() - self.down >= TUNNEL_DOWN
-    def held(self): return self.up + (time.time() - self.since if self.down is None else 0.)
+            self.down = time.monotonic(); self.up += self.down - self.since; say('public: the tunnel has no connection to Cloudflare')
+    def lost(self): return self.down is not None and time.monotonic() - self.down >= TUNNEL_DOWN
+    def held(self): return self.up + (time.monotonic() - self.since if self.down is None else 0.)
 
 def watch_tunnel(pr, metrics, seen, news, pointer):
     """Stay with one cloudflared until it exits, or has had no connection to Cloudflare for TUNNEL_DOWN seconds: a quick tunnel
@@ -356,9 +359,9 @@ class Pointer:
     def aim(self, feed):
         if feed != self.want: self.want, self.due, self.wait = feed, 0., POINT_AGAIN[0]
     def tick(self):
-        if self.want == self.have or time.time() < self.due: return
+        if self.want == self.have or time.monotonic() < self.due: return
         if point(self.want): self.have = self.want; return
-        say(f'public basin: the pointer is tried again in {self.wait:g} s'); self.due = time.time() + self.wait; self.wait = min(2*self.wait, POINT_AGAIN[1])
+        say(f'public basin: the pointer is tried again in {self.wait:g} s'); self.due = time.monotonic() + self.wait; self.wait = min(2*self.wait, POINT_AGAIN[1])
 
 def point(feed):
     """Tell the public basin where the spring is now: verse/spring.json on the site, written through the GitHub API, so the plain
@@ -369,7 +372,8 @@ def point(feed):
     if os.environ.get('SPRING_POINTER') == '0': return True
     api, body = 'repos/kat-titter/vanitas-veritas/contents/verse/spring.json', json.dumps({'feed': feed}) + '\n'
     tok_file = os.path.join(FEED, 'github_token')
-    tok = open(tok_file).read().strip() if os.path.exists(tok_file) else ''
+    try: tok = open(tok_file).read().strip() if os.path.exists(tok_file) else ''
+    except OSError as e: say(f'public basin: the token could not be read ({e})'); return False
     gh = None if tok else tool('gh')
     if not tok and not gh: return True
     def call(method, data=None):
