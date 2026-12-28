@@ -69,26 +69,28 @@ class Upscaler:
         self.say, self.frames, self.took, self.plain = say, 0, 0., 0   # frames upscaled, the seconds the last 500 took; frames enlarged plainly since
         self.start(); self.loading.join()           # the first load is waited for: the water opens on an upscaled frame
     def start(self):
-        """A new upscaler process. Its hello is waited for on a thread of its own, so the pour that called is not held."""
-        import multiprocessing as mp
+        """A new upscaler process, started and waited for on a thread of its own, so the pour that called is not held."""
         import threading
-        ctx = mp.get_context('spawn'); conn, child = ctx.Pipe()
-        self.conn, self.began = None, time.time()   # no upscaler to hand a frame to until this one says hello
-        self.proc = ctx.Process(target=_work, args=(child,), daemon=True); self.proc.start()
-        child.close()                               # its end is the child's alone now: if the child dies, the pipe says so at once
-        self.loading = threading.Thread(target=self.hello, args=(self.proc, conn), daemon=True); self.loading.start()
-    def hello(self, proc, conn):
-        try: how = conn.recv() if conn.poll(LOAD_S) else None
-        except (EOFError, OSError): how = None      # it died while loading
+        self.conn, self.began = None, time.monotonic()   # no upscaler to hand a frame to until this one says hello
+        self.loading = threading.Thread(target=self.load, daemon=True); self.loading.start()
+    def load(self):
+        import multiprocessing as mp
+        proc = how = None
+        try:
+            ctx = mp.get_context('spawn'); conn, child = ctx.Pipe()
+            proc = ctx.Process(target=_work, args=(child,), daemon=True); proc.start()
+            child.close()                           # its end is the child's alone now: if the child dies, the pipe says so at once
+            if conn.poll(LOAD_S): how = conn.recv()
+        except (EOFError, OSError) as e: self.say(f'upscale: {e.__class__.__name__} from the new upscaler')   # not started, or died loading
         if how is None:
-            proc.kill()                             # a late hello would be read as a frame's answer
+            if proc and proc.is_alive(): proc.kill()     # a late hello would be read as a frame's answer
             return self.say('upscale: the new upscaler did not start; frames are enlarged plainly until the next one does')
-        self.conn = conn; self.say(f'upscale: Real-ESRGAN x4 on the {how}')
+        self.proc, self.conn = proc, conn; self.say(f'upscale: Real-ESRGAN x4 on the {how}')
     def waiting(self):
         """True while there is no upscaler to hand a frame to: a new one is loading, or did not start. One that did not start is
         tried again a load's deadline after it began, not at every frame: each try loads the model anew."""
         if self.conn is not None: return False
-        if not self.loading.is_alive() and self.conn is None and time.time() - self.began > LOAD_S: self.start()   # conn read again: the
+        if not self.loading.is_alive() and self.conn is None and time.monotonic() - self.began > LOAD_S: self.start()   # conn read again: the
         return self.conn is None                                                                                   # hello may have just come
     def enlarge(self, im, big, small):
         from PIL import Image
@@ -110,7 +112,7 @@ class Upscaler:
         self.say(f'upscale: failed ({one_line(why)}); this frame enlarged plainly, a new upscaler loads beside the water')
         try: self.proc.kill(); conn.close()
         except Exception: pass
-        self.start(); self.enlarge(im, big, small)
+        self.enlarge(im, big, small); self.start()
 
 if __name__ == '__main__':
     t0 = time.time(); build(); print(f'built {PACKAGE} in {time.time() - t0:.0f}s')

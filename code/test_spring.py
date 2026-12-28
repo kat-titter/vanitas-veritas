@@ -176,7 +176,12 @@ class NoProcesses:
         if self.loads.pop(0): pipe.loaded.set()
         return pipe, types.SimpleNamespace(close=lambda: None)
     def Process(self, **kw):
-        n = len(self.pipes); return types.SimpleNamespace(start=lambda: None, kill=lambda: self.killed.append(n))
+        n = len(self.pipes); return types.SimpleNamespace(start=lambda: None, is_alive=lambda: True, kill=lambda: self.killed.append(n))
+    def started(self, n):
+        """Waits (5 s at most) for the nth upscaler to have been started: a new one is started on a thread of its own."""
+        end = time.monotonic() + 5
+        while len(self.pipes) < n and time.monotonic() < end: time.sleep(0.01)
+        return len(self.pipes)
 
 COREML = """error: {
     NSLocalizedDescription = "Unable to compute the prediction using ML Program.";
@@ -221,8 +226,12 @@ class TheUpscaler(unittest.TestCase):
         big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
         for f in (big, small):
             if os.path.exists(f): os.remove(f)
-        t = threading.Thread(target=up.write, args=(Image.new('RGB', (8, 6)), big, small), daemon=True); t.start(); t.join(5)
-        self.assertFalse(t.is_alive(), 'write() is waiting: the pour is held')
+        raised = []
+        def write():
+            try: up.write(Image.new('RGB', (8, 6)), big, small)
+            except Exception as e: raised.append(e)
+        t = threading.Thread(target=write, daemon=True); t.start(); t.join(5)
+        self.assertFalse(t.is_alive(), 'write() is waiting: the pour is held'); self.assertEqual(raised, [])
         return sizes(big, small)
     def test_a_new_upscaler_loads_beside_the_pour(self):
         lines, plain = [], [(32, 24), (16, 12)]
@@ -231,25 +240,32 @@ class TheUpscaler(unittest.TestCase):
             self.assertEqual(self.pour(up, d), []); self.assertEqual(lines, ['upscale: Real-ESRGAN x4 on the Neural Engine'])
             mp.pipes[0].answer = COREML                                   # the Neural Engine refuses a frame; the next model is still loading
             self.assertEqual(self.pour(up, d), plain)                     # held by neither: this is the check that fails if write() waits
-            self.assertEqual((len(mp.pipes), mp.killed), (2, [1]))        # the failed upscaler killed, one new one started
+            self.assertEqual((mp.started(2), mp.killed), (2, [1]))        # the failed upscaler killed, one new one started
             self.assertEqual(len(lines), 2); self.assertNotIn('\n', lines[1]); self.assertEqual(lines[1].count('Program Inference error'), 1)
             self.assertEqual([self.pour(up, d), self.pour(up, d)], [plain, plain])   # frames go on, enlarged plainly, while it loads
             self.assertEqual((len(mp.pipes), mp.killed, len(lines)), (2, [1], 2))    # and no second upscaler is started beside it
             mp.pipes[1].loaded.set(); up.loading.join(5)
             self.assertEqual(self.pour(up, d), [])                        # upscaled again
             self.assertEqual(lines[2:], ['upscale: Real-ESRGAN x4 on the Neural Engine', 'upscale: back, after 3 frames enlarged plainly'])
+            self.assertEqual((len(mp.pipes), mp.killed), (2, [1]))
     def test_an_upscaler_that_does_not_start_is_not_tried_again_at_every_frame(self):
-        lines, plain, real = [], [(32, 24), (16, 12)], upscale.LOAD_S
-        upscale.LOAD_S = 0.3
-        try:
-            with NoProcesses([EOFError, 'Neural Engine'], loads=[True, False]) as mp, tempfile.TemporaryDirectory() as d:
-                up = upscale.Upscaler(lines.append)                       # it died while loading
-                self.assertEqual((mp.killed, len(lines)), ([1], 1)); self.assertIn('did not start', lines[0])
-                self.assertEqual(self.pour(up, d), plain); self.assertEqual(len(mp.pipes), 1)   # inside the load's deadline: no new try
-                time.sleep(0.4)
-                self.assertEqual(self.pour(up, d), plain); self.assertEqual(len(mp.pipes), 2)   # past it: the next one is started
-                mp.pipes[1].loaded.set(); up.loading.join(5); self.assertEqual(self.pour(up, d), []); self.assertEqual(mp.killed, [1])
-        finally: upscale.LOAD_S = real
+        lines, plain = [], [(32, 24), (16, 12)]
+        with NoProcesses([EOFError, 'Neural Engine'], loads=[True, False]) as mp, tempfile.TemporaryDirectory() as d:
+            up = upscale.Upscaler(lines.append)                           # it died while loading
+            self.assertEqual(mp.killed, [1]); self.assertIn('did not start', lines[-1])
+            self.assertEqual(self.pour(up, d), plain); time.sleep(0.05); self.assertEqual(len(mp.pipes), 1)   # inside a load's deadline: no new try
+            up.began -= upscale.LOAD_S + 1                                # a load's deadline later
+            self.assertEqual(self.pour(up, d), plain); self.assertEqual(mp.started(2), 2)                     # the next one is started
+            mp.pipes[1].loaded.set(); up.loading.join(5); self.assertEqual(self.pour(up, d), []); self.assertEqual(mp.killed, [1])
+    def test_a_frame_is_still_written_when_no_new_upscaler_can_be_started(self):
+        lines = []
+        with NoProcesses(['Neural Engine', 'Neural Engine'], loads=[True, False]) as mp, tempfile.TemporaryDirectory() as d:
+            up = upscale.Upscaler(lines.append); mp.pipes[0].answer = COREML
+            def no_room(**kw): raise BlockingIOError(35, 'Resource temporarily unavailable')
+            mp.Process = no_room                                          # the Mac will not start another process
+            self.assertEqual(self.pour(up, d), [(32, 24), (16, 12)]); up.loading.join(5)
+            self.assertIn('BlockingIOError', lines[-2]); self.assertIn('did not start', lines[-1])
+            self.assertEqual(self.pour(up, d), [(32, 24), (16, 12)])      # and the frames after it
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):
