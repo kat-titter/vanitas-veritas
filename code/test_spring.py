@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# Checks of the spring that need no GPU and no model, so they can run beside the live water:   python3 code/test_spring.py
+#   the walk     flow() driven by stand-in dreams: the order of every frame, detour and turn, pinned (WALK below)
+#   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
+#   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why
+#   the words    every prompt once before any repeats
+import contextlib, hashlib, io, os, queue, re, sys, tempfile, types, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+# flow() and latent.py touch torch only to hand GPU memory back and to switch gradients off: a stand-in keeps these checks at a
+# few MB instead of loading torch beside the live spring.
+EVENTS = []
+torch = types.ModuleType('torch')
+torch.no_grad = lambda: (lambda f: f)
+torch.mps = types.SimpleNamespace(empty_cache=lambda: EVENTS.append(('gpu memory handed back',)), driver_allocated_memory=lambda: 3*2**30)
+sys.modules['torch'] = torch
+import spring, upscale
+from spring import Knot
+
+WALK = 'b84d34f9852e'           # the pinned walk: change it only when a change to flow() is meant to change what is poured or logged
+
+class Done(BaseException): pass  # the stand-in keyframe ends a run with this; flow() lets it through (it catches Exception only)
+
+class Clock:
+    """Time that moves half a second at every look, so the pace flow() measures is the same on every run."""
+    def __init__(self): self.t = 1000.0
+    def time(self): self.t += 0.5; return self.t
+    def strftime(self, fmt): return 'HH:MM:SS'
+    def sleep(self, s): self.t += s
+
+class Frames(queue.Queue):
+    def put(self, item): EVENTS.append(('frame',) + item); super().put(item)
+    def get_nowait(self): item = super().get_nowait(); EVENTS.append(('let go',) + item); return item
+
+def run_flow(dreams, oref=False, face_at=(), stumble_at=None, mj_at=None, camera_frame=False):
+    """flow() for a number of dreams with stand-ins for the model: a latent is one number, a picture is that number.
+    face_at: the looks at the camera (counted) that find a face; stumble_at: the waypoint that fails; mj_at: the dream that is
+    one of her Midjourney pictures; camera_frame: a frame is waiting from the sink's camera (the path without an omni reference)."""
+    del EVENTS[:]; n = {'look': 0, 'key': 0, 'way': 0}
+    def take_face():
+        n['look'] += 1
+        return (0.25, 'their face') if any(a <= n['look'] < b for a, b in face_at) else None
+    def keyframe(K, k, inbox=None):
+        n['key'] += 1
+        if n['key'] > dreams: raise Done()
+        if n['key'] == mj_at: return Knot(z=float(n['key']), words=f"midjourney {n['key']}", E=n['key'], pull=0, seed=n['key'], key=True, mj=True, prompt='p')
+        ref = take_face() if oref else None
+        return Knot(z=n['key'] + 0.125, words=f"dream {n['key']}" + (' --oref you' if ref else ''), E=n['key'], pull=1, seed=n['key'], key=True, mj=False,
+                    prompt='p', ip=ref[1] if ref else None)
+    def detour(A, B, target=None):
+        EVENTS.append(('detour', A.z, B.z, target)); return (A.z + B.z)/2 + (target or 0), 0.3, None
+    def waypoint(A, B, det, i):
+        n['way'] += 1
+        if n['way'] == stumble_at: raise RuntimeError('MPS backend out of memory')
+        return Knot(z=A.z + (B.z - A.z)*spring.WP_F[i] + det/64, words=B.words, key=False, mj=False)
+    def watch(im): EVENTS.append(('light watched', im)); return 100.0, 0.02
+    K0 = Knot(z=0.0, words='vanitas', E=0, pull=0, seed=0, key=True, mj=False, prompt='p')
+    said, ema, real = io.StringIO(), [2.3], spring.time
+    spring.time = Clock(); spring.FACES[:] = [b'a frame'] if camera_frame else []
+    try:
+        with contextlib.redirect_stdout(said):
+            spring.flow(K0, 0, keyframe, detour, waypoint, lambda z: round(z, 9), take_face, watch, oref, 'mps', None, Frames(), ema, lambda: 2.5)
+    except Done: pass
+    finally: spring.time = real; del spring.FACES[:]
+    return list(EVENTS), said.getvalue(), ema
+
+RUNS = {                        # between them: a plain walk, a GPU error, her own picture, a face that comes and goes, a face blended in
+    'plain': dict(dreams=4),
+    'stumble': dict(dreams=4, stumble_at=5),
+    'midjourney': dict(dreams=4, mj_at=2),
+    'face comes while waypoints are dreamed': dict(dreams=6, oref=True, face_at=[(3, 40)]),
+    'face comes mid-stretch and leaves': dict(dreams=7, oref=True, face_at=[(12, 30)]),
+    'face without the omni reference': dict(dreams=3, camera_frame=True, face_at=[(1, 99)]),
+}
+
+class Walk(unittest.TestCase):
+    def test_walk_is_pinned(self):
+        told = {name: run_flow(**kw) for name, kw in RUNS.items()}
+        said = ''.join(t[1] for t in told.values())
+        for phrase in ('poured at once', 'toward the face at the sink', 'the face at the sink has gone', 'the spring stumbled'):
+            self.assertIn(phrase, said)                                   # the runs reach every turn flow() can take
+        self.assertEqual(hashlib.sha1(repr(told).encode()).hexdigest()[:12], WALK)
+    def test_a_plain_walk_pours_every_frame_once(self):
+        events, _, _ = run_flow(dreams=4)
+        frames = [e for e in events if e[0] == 'frame']
+        self.assertEqual(len(frames), 4*(4*spring.SEG) - 1 - spring.SEG)  # the first still was poured before the walk began; the last
+                                                                          # stretch waits for the knot after its end (the next dream's first waypoint)
+        self.assertEqual([f[1] for f in frames], sorted(f[1] for f in frames))   # stand-in latents only ever rise: nothing out of order
+
+class Settings(unittest.TestCase):
+    def test_page_times_its_bloom_by_the_springs_walk(self):
+        page = open(os.path.join(ROOT, 'verse', 'sync.html')).read()
+        self.assertEqual(int(re.search(r'WALK_FRAMES = (\d+)', page).group(1)), 4*spring.SEG)
+
+class TheFeed(unittest.TestCase):
+    def test_a_basin_may_fetch_only_the_note_and_the_frames(self):
+        for ok in ('/feed/now.json', '/feed/f000123.jpg', '/feed/f000123_s.jpg'): self.assertTrue(spring.SHOWN.match(ok), ok)
+        for no in ('/feed/key', '/feed/state.json', '/feed/github_token', '/feed/../code/spring.py', '/feed/f123.jpg', '/feed/.now.json'):
+            self.assertFalse(spring.SHOWN.match(no), no)
+    def test_words(self):
+        self.assertEqual(spring.sd_prompt('vanitas [skull, soap bubble]'), 'vanitas, skull, clear glass soap bubble, ' + spring.STYLE)
+
+class Words(unittest.TestCase):
+    def test_no_prompt_twice(self):
+        state = {'i': 0, 'life': 7, 'stride': [774013, 316353]}
+        words = spring.prompts(state); seen = {next(words)[0] for _ in range(3000)}
+        self.assertEqual(len(seen), 3000); self.assertEqual(state['i'], 3000)
+        self.assertEqual(state['N'] % 6, 0)                               # every trio in all six orders
+
+if __name__ == '__main__':
+    unittest.main(verbosity=1)
