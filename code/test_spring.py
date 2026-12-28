@@ -19,7 +19,7 @@ sys.modules['torch'] = torch
 import spring, upscale
 from spring import Knot
 
-WALK = 'b84d34f9852e'           # the pinned walk: change it only when a change to flow() is meant to change what is poured or logged
+WALK = 'b206f6fab807'           # the pinned walk: change it only when a change to flow() is meant to change what is poured or logged
 
 class Done(BaseException): pass  # the stand-in keyframe ends a run with this; flow() lets it through (it catches Exception only)
 

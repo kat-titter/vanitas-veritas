@@ -31,6 +31,7 @@
 import argparse, glob, hashlib, html, http.server, io, itertools, json, math, os, queue, random, re, secrets, sys, threading, time
 from types import SimpleNamespace as Knot              # a place on the path: a latent, and the words shown on the way to it
 class Cut(Exception): pass                              # the walk turns where it is: someone came to the sink, or left
+def say(*a): print(time.strftime('%m-%d %H:%M:%S'), *a, flush=True)   # every line says when: the log is how a stall or a restart is dated afterwards
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 FEED = os.path.join(ROOT, 'spring_feed')
@@ -238,7 +239,7 @@ def serve(port, lan):
         def log_message(self, *a): pass
     srv = http.server.ThreadingHTTPServer(('0.0.0.0' if lan else '127.0.0.1', port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f'veritas: http://127.0.0.1:{port}/', flush=True)
+    say(f'veritas: http://127.0.0.1:{port}/')
 
 def tool(name):
     """A command-line tool, found even when launchd starts the spring with a bare PATH."""
@@ -253,7 +254,7 @@ def tunnel(port):
     import atexit, signal, subprocess
     exe = tool('cloudflared')
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # a plain kill still closes the tunnel on the way out
-    if not exe: print('public: cloudflared not found, so veritas stays on this Mac', flush=True); return
+    if not exe: say('public: cloudflared not found, so veritas stays on this Mac'); return
     pr = subprocess.Popen([exe, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'], stdout=subprocess.DEVNULL,
                           stderr=subprocess.PIPE, text=True)
     atexit.register(pr.terminate)
@@ -261,8 +262,8 @@ def tunnel(port):
         last = None
         for line in pr.stderr:                              # cloudflared repeats its address on every reconnect: point once per address
             m = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', line)
-            if m and m.group(0) != last: last = m.group(0); print(f'veritas, public: {last}/', flush=True); point(last + '/feed/')
-        print('public: the tunnel closed; stopping so the spring can start again with a new one', flush=True); os._exit(1)
+            if m and m.group(0) != last: last = m.group(0); say(f'veritas, public: {last}/'); point(last + '/feed/')
+        say('public: the tunnel closed; stopping so the spring can start again with a new one'); os._exit(1)
     threading.Thread(target=read, daemon=True).start()
 
 def point(feed):
@@ -291,11 +292,11 @@ def point(feed):
         return json.loads(r.stdout or '{}') if r.returncode == 0 else {}
     try:
         cur = call('GET')
-        if base64.b64decode(cur.get('content', '')).decode(errors='ignore') == body: print('public basin already points here', flush=True); return
+        if base64.b64decode(cur.get('content', '')).decode(errors='ignore') == body: say('public basin already points here'); return
         put = {'message': 'spring: where the water is now', 'content': base64.b64encode(body.encode()).decode()}
         if cur.get('sha'): put['sha'] = cur['sha']
-        call('PUT', put); print('public basin points here', flush=True)
-    except Exception as e: print(f'public basin: could not point here ({e})', flush=True)
+        call('PUT', put); say('public basin points here')
+    except Exception as e: say(f'public basin: could not point here ({e})')
 
 # ---- the spring's run: three small helpers, then the steps of main() in the order they run; main() at the bottom is the recipe
 def fill(im):                                   # crop to 4:3, never stretch
@@ -322,7 +323,7 @@ def serve_basin(a):
     if not a.sheet: serve(a.port, a.lan)
     if a.public and not a.sheet: tunnel(a.port)
     if a.dry:
-        print('no GPU: the water is off', flush=True)
+        say('no GPU: the water is off')
         while True: time.sleep(3600)
 
 def wake():
@@ -340,7 +341,7 @@ def wake():
     pipe.load_lora_weights('latent-consistency/lcm-lora-sdv1-5', weight_name='pytorch_lora_weights.safetensors'); pipe.fuse_lora(); pipe.unload_lora_weights()
     try:                                            # a face at the sink steers its dream the way Midjourney's --oref does (IP-Adapter, face model)
         pipe.load_ip_adapter('h94/IP-Adapter', subfolder='models', weight_name='ip-adapter-plus-face_sd15.safetensors'); OREF = True
-    except Exception as e: OREF = False; print(f'omni reference off ({str(e)[:80]}); a face is blended in instead', flush=True)
+    except Exception as e: OREF = False; say(f'omni reference off ({str(e)[:80]}); a face is blended in instead')
     if dev != 'cpu': pipe.unet.to(torch.float16); pipe.text_encoder.to(torch.float16)   # half the time for a dream; the VAE stays fp32 (fp16 decodes go black)
     if OREF and dev != 'cpu': pipe.image_encoder.to(torch.float16)
     pipe = pipe.to(dev)
@@ -374,7 +375,7 @@ def learn_taste(enc):
         im = fill(im); taste_h[h] = len(taste); taste.append(enc(im)); looks.append(look(im)); return taste_h[h]
     for f in next((fs for fs in (sorted(glob.glob(g)) for g in TASTE) if fs), []):
         data = open(f, 'rb').read(); add_taste(Image.open(io.BytesIO(data)), hashlib.sha1(data).hexdigest())
-    print(f'taste: {len(taste)} of her images', flush=True)
+    say(f'taste: {len(taste)} of her images')
     if not taste: sys.exit('no taste: put her pictures in source/moodboard (or source/veritas) first')
     return taste, taste_h, looks, add_taste
 
@@ -412,11 +413,11 @@ def watch_faces(enc, ip_of, OREF):
                 f = face_of(data)
                 if f is None: pending.clear()            # the camera looked and nobody was there
                 else:
-                    if not pending: print(time.strftime('%H:%M:%S'), 'a face at the sink: the water dreams them while they stay', flush=True)
+                    if not pending: say('a face at the sink: the water dreams them while they stay')
                     if not pending or time.time() - enc_at[0] > 10:   # the same person: their likeness is refreshed every 10 s, not every frame
                         pending[:] = [(enc(f), ip_of(f) if OREF else None)]; enc_at[0] = time.time()
                     FACE_SEEN['at'] = FACE_SEEN['sent']
-            except Exception as e: print(f'a face at the sink could not be used ({e})', flush=True)
+            except Exception as e: say(f'a face at the sink could not be used ({e})')
         if pending and time.time() - FACE_SEEN['sent'] >= FACE_TTL: pending.clear()   # the camera stopped looking: they have gone
         return pending[0] if pending else None
     return take_face
@@ -443,7 +444,7 @@ def walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed
             if got:
                 name, im, words, h = got
                 pull = taste_h[h] if h in taste_h else add_taste(im, h)
-                print(f'midjourney: {name}: {words}', flush=True)
+                say(f'midjourney: {name}: {words}')
                 p = sd_prompt(words)
                 return Knot(z=taste[pull], words=words, E=embed(p)[0], pull=pull, seed=new_seed(), key=True, mj=True, prompt=p)
         with feed.lock: words, prompt = next(words_of); words2, prompt2 = next(words_of)
@@ -489,21 +490,21 @@ def contact_sheet(a, K0, keyframe, detour, waypoint, dec, looks):
     out = a.out or FEED; os.makedirs(out, exist_ok=True); keys, tt = [K0], []
     for j in range(a.sheet):
         t0 = time.time(); keys.append(keyframe(keys[-1])); tt.append(time.time() - t0); l, w = look(dec(keys[-1].z))
-        print(f'{tt[-1]:.1f}s  {keys[-1].words}   (light {l:.0f}, warm {w:.3f})', flush=True)
-    print(f'hers: light {min(x[0] for x in looks):.0f} to {max(x[0] for x in looks):.0f}, warm {min(x[1] for x in looks):.3f} to '
-          f'{max(x[1] for x in looks):.3f}, mean {sum(x[1] for x in looks)/len(looks):.3f}', flush=True)
+        say(f'{tt[-1]:.1f}s  {keys[-1].words}   (light {l:.0f}, warm {w:.3f})')
+    say(f'hers: light {min(x[0] for x in looks):.0f} to {max(x[0] for x in looks):.0f}, warm {min(x[1] for x in looks):.3f} to '
+          f'{max(x[1] for x in looks):.3f}, mean {sum(x[1] for x in looks)/len(looks):.3f}')
     A, B = keys[0], keys[1]; det, tw, ws, dt, strip = detour(A, B)[0], [], [], [], []
     for n in range(3): t0 = time.time(); ws.append(waypoint(A, B, det, n).z); tw.append(time.time() - t0)
     after = waypoint(B, keys[2], detour(B, keys[2])[0], 0).z if len(keys) > 2 else B.z
     win = [A.z, A.z] + ws + [B.z, after]                # one walk, to judge the in-between: the first still to the first dream
     for i in range(4*SEG + 1): t0 = time.time(); strip.append(harmonize(dec(along(win, i/SEG)))); dt.append(time.time() - t0)
     every = (sum(tt)/len(tt) + sum(tw) + 4*SEG*sum(dt)/len(dt))/(4*SEG)
-    print(f'waypoints {" ".join(f"{x:.1f}" for x in tw)}s, decode {sum(dt)/len(dt):.2f}s: {every:.2f}s a frame; light at the dream '
-          f'{look(strip[-1])[0]:.0f}, the frame before {look(strip[-2])[0]:.0f}', flush=True)
+    say(f'waypoints {" ".join(f"{x:.1f}" for x in tw)}s, decode {sum(dt)/len(dt):.2f}s: {every:.2f}s a frame; light at the dream '
+          f'{look(strip[-1])[0]:.0f}, the frame before {look(strip[-2])[0]:.0f}')
     s = Image.new('RGB', (len(strip)*240, 180)); [s.paste(f.resize((240, 180)), (i*240, 0)) for i, f in enumerate(strip)]; s.save(os.path.join(out, 'walk.jpg'), quality=85)
     cols = 4; sh = Image.new('RGB', (cols*320, -(-a.sheet//cols)*240))
     for i, K in enumerate(keys[1:]): sh.paste(harmonize(dec(K.z)).resize((320, 240)), ((i % cols)*320, (i//cols)*240))
-    sh.save(os.path.join(out, 'sheet.jpg'), quality=85); print(f'dream: {sum(tt)/len(tt):.1f}s on average; sheet in {out}', flush=True)
+    sh.save(os.path.join(out, 'sheet.jpg'), quality=85); say(f'dream: {sum(tt)/len(tt):.1f}s on average; sheet in {out}')
 
 def open_tap(a, feed, K0, dec):
     """The live water's plumbing: her Midjourney inbox, the upscaler, and a thread that pours frames at an even pace; the first
@@ -528,10 +529,10 @@ def open_tap(a, feed, K0, dec):
                 while TAP['on'] and time.time() < due: time.sleep(min(0.1, max(0.0, due - time.time())))
                 if not TAP['on']: feed.rest()
                 feed.publish(rec); due = time.time() + cadence()
-            except Exception as e: print(f'pour: {e}', flush=True); time.sleep(1)
+            except Exception as e: say(f'pour: {e}'); time.sleep(1)
 
     feed.every = CAD[1]                             # the first frames take ~18 s to come: a slow first beat keeps the basin from draining
-    K = K0; feed.put(harmonize(dec(K.z)), 'vanitas'); print(f'the water is on; Midjourney images from {inbox.path}', flush=True)
+    K = K0; feed.put(harmonize(dec(K.z)), 'vanitas'); say(f'the water is on; Midjourney images from {inbox.path}')
     threading.Thread(target=pour, daemon=True).start()
     return inbox, frames, ema, cadence
 
@@ -552,12 +553,12 @@ def flow(K, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox,
         try:
             wait_tap()
             t0 = time.time(); B = keyframe(K, inbox); t_key = time.time() - t0
-            busy, made, seen = t_key, 0, None           # GPU seconds this dream, frames it made, its light and warmth
+            t_way, t_dec, made, seen = 0., 0., 0, None  # seconds dreaming its waypoints and decoding its frames; frames made; its light and warmth
             if jump:
                 jump = False
                 frames.put((dec(B.z), B.words))
                 K = B; knots, seg, first = [K], 0, True
-                print(time.strftime('%H:%M:%S'), f'{t_key:.1f}s  {B.words}   poured at once', flush=True)
+                say(f'{t_key:.1f}s  {B.words}   poured at once')
                 continue
             faced = getattr(B, 'ip', None) is not None   # this dream is of the face at the sink
             det = detour(K, B)[0]
@@ -570,7 +571,7 @@ def flow(K, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox,
                 if n == 1 and FACES and not OREF:       # without the omni reference, the face's picture surfaces on the way, then gets its dream
                     ref = take_face()
                     if ref is not None: det = detour(K, B, ref[0])[0]
-                t0 = time.time(); knots.append(waypoint(K, B, det, n)); busy += time.time() - t0
+                t0 = time.time(); knots.append(waypoint(K, B, det, n)); t_way += time.time() - t0
                 if n == 2: knots.append(B)
                 while len(knots) > seg + 2:             # a stretch is drawn once the knot after its end exists
                     win = [knots[max(seg - 1, 0)]] + knots[seg:seg + 3]
@@ -581,19 +582,21 @@ def flow(K, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox,
                             words = win[2].words.replace(' --oref you', '')
                             raise turn(catmull(i/nseg, *path), words, getattr(win[2], 'E', B.E), B.seed, getattr(B, 'ip', None))
                         wait_tap()
-                        t0 = time.time(); im = dec(catmull(i/nseg, *path)); busy += time.time() - t0
+                        t0 = time.time(); im = dec(catmull(i/nseg, *path)); t_dec += time.time() - t0
                         if i == 0 and win[1].key and not win[1].mj: seen = watch(im)
                         frames.put((im, (win[2] if i else win[1]).words)); made += 1
                     seg += 1; first = False
                     hand_back()
             walked = max(seg - 1, 0); del knots[:walked]; seg -= walked   # keep only the knots the next stretch still curves through
+            busy = t_key + t_way + t_dec                # GPU seconds this dream took
             if cycle and made and not B.mj:             # paced by dreamed stretches; her images cost no dream, and would pour too fast
                 ema[0] = 0.6*ema[0] + 0.4*busy/made if measured else busy/made
                 measured = True
             cycle += 1
             note = f'   last dream light {seen[0]:.0f}, warm {seen[1]:.3f}' if seen else ''
             if dev == 'mps': note += f'   GPU memory {torch.mps.driver_allocated_memory()/2**30:.1f} GB'
-            print(f'{t_key:.1f}s  {B.words}   {busy/max(made, 1):.2f}s a frame, pouring every {cadence():.2f}s{note}', flush=True)
+            say(f'{t_key:.1f}s  {B.words}   {busy/max(made, 1):.2f}s a frame (waypoints {t_way:.1f}s, decode {t_dec/max(made, 1):.2f}s each), '
+                f'pouring every {cadence():.2f}s{note}')
             K = B
         except Cut as c:                            # a face came or went: the walk turns where it is, and what was queued is let go
             while True:
@@ -601,9 +604,9 @@ def flow(K, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox,
                 except queue.Empty: break
             K = c.args[0]; knots, seg, first = [K], 0, True; jump = True
             where = 'toward the face at the sink' if K.ip is None else 'away from it: the face at the sink has gone'
-            print(time.strftime('%H:%M:%S'), 'the walk turns: ' + where, flush=True)
+            say('the walk turns: ' + where)
         except Exception as e:                      # one GPU error must not stop the water: start again from the last dream
-            print(f'the spring stumbled ({e!r}); on again from the last dream', flush=True)
+            say(f'the spring stumbled ({e!r}); on again from the last dream')
             hand_back()
             time.sleep(1); knots, seg, first = [K], 0, True
 
@@ -622,7 +625,7 @@ def main():
     keyframe, detour, waypoint = walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed, EF, NEF, dream_lat, OREF)
     pull0 = rng.randrange(len(taste))
     K0 = Knot(z=taste[pull0], words='vanitas', E=E0, pull=pull0, seed=new_seed(), key=True, mj=False, prompt=sd_prompt('vanitas'))
-    print(f'awake in {time.time() - t_wake:.0f}s', flush=True)
+    say(f'awake in {time.time() - t_wake:.0f}s')
     if a.sheet:
         return contact_sheet(a, K0, keyframe, detour, waypoint, dec, looks)
     inbox, frames, ema, cadence = open_tap(a, feed, K0, dec)
