@@ -381,26 +381,32 @@ def watch_tunnel(pr, metrics, seen, news, pointer, name):
 
 def named(host):
     """Whether public DNS carries this name, asked of 1.1.1.1 over HTTPS so that neither this Mac's resolver nor its cache
-    answers: True; False when the answer is that there is no such name; None when it could not be asked or said neither."""
+    answers: True when it has an address; False when the answer is that there is no such name; None when it could not be
+    asked, was refused, or said neither."""
     import http.client
-    c = http.client.HTTPSConnection('1.1.1.1', timeout=5)
+    c = None
     try:
+        c = http.client.HTTPSConnection('1.1.1.1', timeout=5)
         c.request('GET', f'/dns-query?name={host}&type=A', headers={'accept': 'application/dns-json'})
-        a = json.loads(c.getresponse().read())
-        return True if a.get('Answer') else False if a.get('Status') == 3 else None
-    except (OSError, http.client.HTTPException, ValueError, AttributeError): return None
-    finally: c.close()
+        r = c.getresponse(); a = json.loads(r.read())
+        if r.status != 200 or a.get('Status') not in (0, 3): return None
+        if a['Status'] == 3: return False
+        return True if any(x.get('type') == 1 for x in a.get('Answer') or []) else None
+    except (OSError, http.client.HTTPException, ValueError, AttributeError, TypeError): return None
+    finally:
+        if c: c.close()
 
 class Name:
     """Whether visitors can find the tunnel. cloudflared has its connection minutes before public DNS carries the new name, and
     until then the address reaches nobody while /ready says all is well. look(address) asks every NAME_LOOK seconds until the
     name is there and says when it is; it returns True once the name has been missing for the patience, and the next name is
-    given twice as long, back to the first once one appears. An answer that could not be had counts for nothing. One Name for
-    all the tunnels, as the patience outlives each."""
+    given twice as long, back to the first once one appears. An answer that could not be had counts for nothing, and is said
+    once, so a check that cannot ask is not taken for one that found all well. One Name for all the tunnels, as the patience
+    outlives each."""
     def __init__(self): self.host, self.patience = None, TUNNEL_NAMED[0]
     def look(self, address):                                # from the keeper's thread, while the tunnel has a connection
         host, t = address.split('//')[-1], time.monotonic()
-        if host != self.host: self.host, self.there, self.first, self.due, self.missing = host, False, t, 0., None
+        if host != self.host: self.host, self.there, self.first, self.due, self.missing, self.deaf = host, False, t, 0., None, False
         if self.there or t < self.due: return False
         there, self.due = named(host), t + NAME_LOOK
         if there:
@@ -410,6 +416,8 @@ class Name:
             self.missing = t; say(f'public: {host} is not in public DNS yet, so it reaches nobody; it is given {self.patience:g} s')
         elif there is False and t - self.missing >= self.patience:
             self.patience = min(2*self.patience, TUNNEL_NAMED[1]); return True
+        elif there is None and not self.deaf:
+            self.deaf = True; say(f'public: public DNS could not be asked about {host}; nothing is done on that, and it is asked again')
         return False
 
 class Pointer:
