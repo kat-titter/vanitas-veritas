@@ -2,7 +2,7 @@
 # Checks of the spring that need no GPU and no model, so they can run beside the live water:   python3 code/test_spring.py
 #   the walk     flow() driven by stand-in dreams: the order of every frame, detour and turn, pinned (WALK below)
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
-#   the feed     what a basin may fetch; a failed upscale says why and still writes its frame
+#   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why and still writes its frame
 #   the words    every prompt once before any repeats
 import contextlib, hashlib, io, os, queue, re, sys, tempfile, types, unittest
 
@@ -99,6 +99,16 @@ class TheFeed(unittest.TestCase):
         for ok in ('/feed/now.json', '/feed/f000123.jpg', '/feed/f000123_s.jpg'): self.assertTrue(spring.SHOWN.match(ok), ok)
         for no in ('/feed/key', '/feed/state.json', '/feed/github_token', '/feed/../code/spring.py', '/feed/f123.jpg', '/feed/.now.json'):
             self.assertFalse(spring.SHOWN.match(no), no)
+    def test_frames_left_by_an_unclean_stop_go_at_the_next_start(self):
+        real = spring.FEED
+        with tempfile.TemporaryDirectory() as d:
+            spring.FEED = d
+            try:
+                kept = ['key', 'state.json', 'sheet.jpg', 'f000041.jpg', 'f000041_s.jpg', 'f000100.jpg', 'f000100_s.jpg']
+                for name in kept + ['f000007.jpg', 'f000007_s.jpg', 'f000040.jpg']: open(os.path.join(d, name), 'w').write('{"i": 3, "seq": 100}')
+                feed = spring.Feed()
+                self.assertEqual(feed.seq, 100); self.assertEqual(sorted(os.listdir(d)), sorted(kept))   # the last 60 are 41 to 100
+            finally: spring.FEED = real
     def test_words(self):
         self.assertEqual(spring.sd_prompt('vanitas [skull, soap bubble]'), 'vanitas, skull, clear glass soap bubble, ' + spring.STYLE)
 

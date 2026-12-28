@@ -169,6 +169,9 @@ class Feed:
         except Exception: self.state = {'i': 0, 'life': 7}
         on_disk = [int(f[1:7]) for f in os.listdir(FEED) if re.fullmatch(r'f\d{6}\.jpg', f)]
         self.seq = max([self.state.get('seq', 0)] + on_disk)   # never reuse a frame name: browsers keep frames as immutable
+        for f in os.listdir(FEED):                      # frames an unclean stop left behind: publish() only ever removes the one frame that
+            m = re.fullmatch(r'f(\d{6})(?:_s)?\.jpg', f)  # has just become the 61st, so a frame whose turn was missed would stay for good
+            if m and int(m.group(1)) <= self.seq - keep: os.remove(os.path.join(FEED, f))
     def put(self, img, words): self.publish(self.prepare(img, words))
     def prepare(self, img, words):                  # the files first: the 4K frame and its small copy
         self.seq += 1; big, small = f'f{self.seq:06d}.jpg', f'f{self.seq:06d}_s.jpg'
