@@ -120,6 +120,7 @@ documents/ the doc, with its pictures
 | [`code/upscale.py`](code/upscale.py) | Real-ESRGAN x4: Neural Engine for the spring, GPU for the loop |
 | [`code/latent.py`](code/latent.py) | slerp, Catmull-Rom and the VAE's way in and out |
 | [`code/harmonize.py`](code/harmonize.py) | the palette lock, the one grade every script uses |
+| [`code/test_spring.py`](code/test_spring.py) | checks of the spring that need no GPU: the walk's order pinned with stand-in dreams, the page's walk length against the spring's, what a basin may fetch |
 | [`code/setup_sink.sh`](code/setup_sink.sh), [`code/sink.sh`](code/sink.sh) | the sink's computer: install once, then run for good |
 | [`code/loop_dream.py`](code/loop_dream.py), [`code/loop_render.py`](code/loop_render.py), [`code/order_preview.py`](code/order_preview.py) | the 2026 loop the spring grew from: dream the anchors, render at 4K, try loop orders fast |
 | [`code/basin_check/`](code/basin_check/README.md) | the recorder and scorer behind the black paper's bloom numbers: the real page on a virtual clock, a stored feed (kept outside git), CLIP reading one capture a second |

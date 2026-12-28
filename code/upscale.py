@@ -59,23 +59,28 @@ def _work(conn):
 class Upscaler:
     """write(im, big, small): the 4K frame and its 1280 x 960 copy for small screens. If the upscaler fails, the frame is
     enlarged plainly and the upscaler is started again: the water never stops for it."""
-    def __init__(self):
-        self.proc = None; self.start()
+    def __init__(self, say=lambda *a: print(*a, flush=True)):   # say: how its lines reach the log (the spring's puts the time on each)
+        self.say, self.proc, self.frames, self.took = say, None, 0, 0.   # frames upscaled, and the seconds the last 500 took
+        self.start()
     def start(self):
         import multiprocessing as mp
         ctx = mp.get_context('spawn'); self.conn, child = ctx.Pipe()
         self.proc = ctx.Process(target=_work, args=(child,), daemon=True); self.proc.start()
         self.how = self.conn.recv() if self.conn.poll(180) else 'not started'
         if self.how == 'not started': self.proc.kill()   # a late reply would be read as the next frame's answer
-        print(f'upscale: Real-ESRGAN x4 on the {self.how}', flush=True)
+        self.say(f'upscale: Real-ESRGAN x4 on the {self.how}')
     def write(self, im, big, small):
         from PIL import Image
-        im = im.convert('RGB')
+        im = im.convert('RGB'); t0 = time.time()
         try:
             self.conn.send((im.tobytes(), im.size, big, small))
-            if self.conn.poll(20) and self.conn.recv() == 'ok': return
-        except Exception: pass
-        print('upscale: failed; this frame enlarged plainly, the upscaler restarted', flush=True)
+            why = self.conn.recv() if self.conn.poll(20) else 'no answer in 20 s'
+        except Exception as e: why = f'{e.__class__.__name__}: {e}'   # the pipe to an upscaler that has died
+        if why == 'ok':
+            self.frames += 1; self.took += time.time() - t0
+            if self.frames % 500 == 0: self.say(f'upscale: {self.took/500:.2f}s a frame over the last 500'); self.took = 0.
+            return
+        self.say(f'upscale: failed ({why}); this frame enlarged plainly, the upscaler restarted')
         out = im.resize((im.width*4, im.height*4), Image.LANCZOS); out.save(big, quality=86)
         out.resize((im.width*2, im.height*2), Image.LANCZOS).save(small, quality=86)
         try: self.proc.kill(); self.conn.close()
