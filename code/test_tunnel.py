@@ -328,6 +328,20 @@ class Parts(unittest.TestCase):                              # the keeper's part
             self.assertEqual(n.patience, 900)                   # a name that appears puts the patience back
         finally: spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = old
 
+    def test_an_answer_counts_from_when_it_was_asked(self):   # read after a gap in the connection, an old "no" gives up nothing it did not cover
+        import spring
+        clock, there = [0.0], [False]
+        old = spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED
+        spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = (lambda host: there[0]), type('T', (), {'monotonic': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), 30, (900, 7200)
+        try:
+            n, a = spring.Name(), 'https://one-fake-tunnel.trycloudflare.com'
+            def look(): g = self.quiet(n.look, a); n.asking.join(); return g
+            for clock[0] in (0.0, 1.0, 880.0): self.assertFalse(look())      # missing from the first ask; asked again at 880, inside the patience
+            there[0] = True; clock[0] = 950.0                               # the name appears; no look for 70 s, as when the connection drops
+            self.assertFalse(look(), 'the "no" asked at 880 must not give the tunnel up at 950')
+            clock[0] = 951.0; self.assertFalse(look()); self.assertTrue(n.there)
+        finally: spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = old
+
     def test_a_slow_answer_from_dns_does_not_hold_up_the_keeper(self):
         import spring
         gate, old = threading.Event(), spring.named

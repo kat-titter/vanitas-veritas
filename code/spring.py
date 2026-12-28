@@ -409,11 +409,12 @@ class Name:
         host, t = address.split('//')[-1], time.monotonic()
         if host != self.host: self.host, self.there, self.first, self.due, self.missing, self.deaf = host, False, t, 0., None, False
         heard = [self.heard.pop(0) for _ in range(len(self.heard))]
-        gone = any([self.hear(there, t) for h, there in heard if h == host])   # an answer about an earlier name is dropped
+        gone = any([self.hear(there, when) for h, there, when in heard if h == host])   # an answer about an earlier name is dropped
         if not (self.there or gone or t < self.due or (self.asking and self.asking.is_alive())):   # one ask at a time
-            self.due = t + NAME_LOOK; self.asking = threading.Thread(target=lambda: self.heard.append((host, named(host))), daemon=True); self.asking.start()
+            self.due = t + NAME_LOOK; self.asking = threading.Thread(target=lambda: self.heard.append((host, named(host), t)), daemon=True); self.asking.start()
         return gone
-    def hear(self, there, t):                               # one answer about this name: True when it has been missing for the patience
+    def hear(self, there, t):                               # one answer about this name, asked at t (it may be read much later, after a
+                                                            # gap in the connection): True when it was missing for the patience
         if there:
             self.there, self.patience = True, TUNNEL_NAMED[0]
             say(f'public: {self.host} is in public DNS {t - self.first:.0f} s after its connection: visitors can reach it')
