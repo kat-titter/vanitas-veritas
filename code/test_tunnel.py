@@ -206,12 +206,35 @@ class Parts(unittest.TestCase):                              # the keeper's part
         spring.point, spring.time, spring.POINT_AGAIN = point, type('T', (), {'monotonic': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), (15, 40)
         try:
             p = spring.Pointer(); p.aim('A')
-            for _ in range(200): self.quiet(p.tick); clock[0] += 1      # a tick a second: tried at 0, then 15, 30 and 40 s after the failures before
-            p.aim('A'); self.quiet(p.tick)                              # the same address again asks for nothing
+            def tick(): p.tick(); p.trying.join()                       # the try is on its own thread: wait for it, so the stood-in clock decides the order
+            for _ in range(200): self.quiet(tick); clock[0] += 1        # a tick a second: tried at 0, then 15, 30 and 40 s after the failures before
+            p.aim('A'); self.quiet(tick)                                # the same address again asks for nothing
             self.assertEqual(tries, [(1000.0, 'A'), (1015.0, 'A'), (1045.0, 'A'), (1085.0, 'A')])
-            p.aim('B'); answers.append(True); self.quiet(p.tick)        # a new address is tried at once
+            p.aim('B'); answers.append(True); self.quiet(tick)          # a new address is tried at once
             self.assertEqual(tries[-1], (1200.0, 'B'))
         finally: spring.point, spring.time, spring.POINT_AGAIN = old
+
+    def test_a_slow_pointer_write_does_not_hold_up_the_keeper(self):
+        import spring
+        gate, old = threading.Event(), spring.point
+        spring.point = lambda feed: gate.wait(20)                   # GitHub hanging
+        try:
+            p = spring.Pointer(); p.aim('A'); t0 = time.time()
+            for _ in range(5): p.tick()                             # each look at the tunnel passes straight on, and starts no second try
+            self.assertLess(time.time() - t0, 1); first = p.trying
+            p.tick(); self.assertIs(p.trying, first)
+            gate.set(); first.join(5); self.assertEqual(p.have, 'A')
+        finally: gate.set(); spring.point = old
+
+    def test_a_token_that_is_not_text_is_a_failed_write(self):
+        import spring
+        d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d)
+        with open(os.path.join(d, 'github_token'), 'wb') as f: f.write('a token'.encode('utf-16'))
+        old, env = spring.FEED, os.environ.pop('SPRING_POINTER', None); spring.FEED = d
+        try: self.assertIs(self.quiet(spring.point, 'https://one-fake-tunnel.trycloudflare.com/feed/'), False)
+        finally:
+            spring.FEED = old
+            if env is not None: os.environ['SPRING_POINTER'] = env
 
     def test_cloudflared_is_stopped_however_the_watch_ends(self):
         import spring
@@ -261,6 +284,9 @@ class Agent(unittest.TestCase):
         self.assertEqual(args[:2] + args[3:], ['/usr/bin/caffeinate', '-i', 'code/spring.py', '--public', '--log', log])
         self.assertTrue(os.path.isabs(args[2]) and os.access(args[2], os.X_OK), args[2])
         self.assertEqual((p['RunAtLoad'], p['KeepAlive'], p['ThrottleInterval'], p['WorkingDirectory'], p['StandardErrorPath']), (True, True, 120, ROOT, log))
+        self.assertEqual(p['EnvironmentVariables'], {'PATH': env['PATH']})     # the tools the installer found are the tools the agent finds
+        again = subprocess.run(['bash', os.path.join(HERE, 'sink.sh'), 'restart'], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual((again.returncode, again.stdout.strip()), (1, 'Nothing to restart: not installed.'))   # the stand-in launchctl has nothing loaded
         self.assertIn(f'bootstrap gui/{os.getuid()} {agent}', read(os.path.join(d, 'launchctl.calls')))
         self.assertIn('at login, not at power-on', r.stdout)
         r = subprocess.run(['bash', os.path.join(HERE, 'sink.sh'), 'remove'], env=env, capture_output=True, text=True, timeout=60)

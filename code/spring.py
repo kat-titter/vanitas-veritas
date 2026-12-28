@@ -245,14 +245,18 @@ def tool(name):
 
 def log_to(path, cap=4 << 20, every=60):
     """--log FILE: all the spring says, and the tools it starts, goes to FILE, which stays under about cap bytes: past it the
-    file is copied to FILE.1 and emptied. For a spring started by launchd, which keeps a log open for good and never trims it."""
+    file is copied to FILE.1 and emptied (a line written in that instant can be lost). For a spring started by launchd, which
+    keeps a log open for good and never trims it."""
     import shutil
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)   # appended: emptying the file leaves no hole before the next line
     os.dup2(fd, 1); os.dup2(fd, 2)
     def trim():
         while True:                                         # looked at before the first wait: a spring that keeps dying young is capped too
-            if os.fstat(fd).st_size > cap: shutil.copyfile(path, path + '.1'); os.ftruncate(fd, 0)
+            if os.fstat(fd).st_size > cap:
+                try: shutil.copyfile(path, path + '.1')
+                except OSError as e: say(f'log: the part before could not be kept ({e})')   # a full disk: emptying is what helps
+                os.ftruncate(fd, 0)
             time.sleep(every)
     threading.Thread(target=trim, daemon=True).start()
 
@@ -353,15 +357,22 @@ def watch_tunnel(pr, metrics, seen, news, pointer):
     return link.held()
 
 class Pointer:
-    """Where the public basin is told to look, written until it lands: aim(feed) names the address, tick() tries it when a
-    try is due and waits twice as long after each failure."""
-    def __init__(self): self.want = self.have = None; self.due, self.wait = 0., POINT_AGAIN[0]
+    """Where the public basin is told to look, written until it lands: aim(feed) names the address; tick() starts a try when
+    one is due, on a thread of its own, so a slow GitHub never holds up the keeper's look at the tunnel; after each failure
+    the wait is twice as long."""
+    def __init__(self): self.want = self.have = self.trying = None; self.due, self.wait, self.lock = 0., POINT_AGAIN[0], threading.Lock()
     def aim(self, feed):
-        if feed != self.want: self.want, self.due, self.wait = feed, 0., POINT_AGAIN[0]
-    def tick(self):
-        if self.want == self.have or time.monotonic() < self.due: return
-        if point(self.want): self.have = self.want; return
-        say(f'public basin: the pointer is tried again in {self.wait:g} s'); self.due = time.monotonic() + self.wait; self.wait = min(2*self.wait, POINT_AGAIN[1])
+        with self.lock:
+            if feed != self.want: self.want, self.due, self.wait = feed, 0., POINT_AGAIN[0]
+    def tick(self):                                         # from the keeper's thread only; one try at a time, so two addresses land in order
+        if self.want == self.have or time.monotonic() < self.due or (self.trying and self.trying.is_alive()): return
+        self.trying = threading.Thread(target=self.write, args=(self.want,), daemon=True); self.trying.start()
+    def write(self, feed):
+        ok = point(feed)
+        with self.lock:
+            if ok: self.have = feed
+            elif feed == self.want:                         # a newer address keeps the first wait it was given
+                say(f'public basin: the pointer is tried again in {self.wait:g} s'); self.due = time.monotonic() + self.wait; self.wait = min(2*self.wait, POINT_AGAIN[1])
 
 def point(feed):
     """Tell the public basin where the spring is now: verse/spring.json on the site, written through the GitHub API, so the plain
@@ -373,7 +384,7 @@ def point(feed):
     api, body = 'repos/kat-titter/vanitas-veritas/contents/verse/spring.json', json.dumps({'feed': feed}) + '\n'
     tok_file = os.path.join(FEED, 'github_token')
     try: tok = open(tok_file).read().strip() if os.path.exists(tok_file) else ''
-    except OSError as e: say(f'public basin: the token could not be read ({e})'); return False
+    except (OSError, ValueError) as e: say(f'public basin: the token could not be read ({e})'); return False   # not there to open, or not text
     gh = None if tok else tool('gh')
     if not tok and not gh: return True
     def call(method, data=None):

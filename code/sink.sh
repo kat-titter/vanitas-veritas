@@ -21,6 +21,8 @@ plist() {  # label, then the program and its arguments
     echo "<plist version=\"1.0\"><dict><key>Label</key><string>$label</string><key>ProgramArguments</key><array>"
     for a in "$@"; do printf '<string>%s</string>' "$(printf '%s' "$a" | sed 's/&/\&amp;/g')"; done
     echo "</array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>${THROTTLE:-10}</integer>"
+    # launchd's own PATH is bare: the agent gets this shell's, so the tools found at install are the tools it finds
+    echo "<key>EnvironmentVariables</key><dict><key>PATH</key><string>$(printf '%s' "$PATH" | sed 's/&/\&amp;/g; s/</\&lt;/g')</string></dict>"
     echo "<key>WorkingDirectory</key><string>$ROOT</string>"
     echo "<key>StandardOutPath</key><string>$LOG/$label.log</string><key>StandardErrorPath</key><string>$LOG/$label.log</string>"
     echo "</dict></plist>"; } > "$LA/$label.plist"
