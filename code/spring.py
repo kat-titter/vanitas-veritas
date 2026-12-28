@@ -45,8 +45,10 @@ DREAM_S = (.34, .44)                                   # how hard a dream pulls 
 WORDS_MIX = (.08, .25)                                 # each dream's words lie between two prompts, the second a trace: a continuum, the first still names it
 WP_F, WP_STR, WP_STEPS = (.25, .5, .75), (.40, .46, .40), 8   # waypoints: where on the way; how hard; steps
 WP_STR_MJ = (.55, .5, .4)                               # heading to her own Midjourney picture: dream less near it, so it arrives
-SEG = 4                                                 # frames from one knot to the next: 16 a dream, 40-46 s, so a 20 s visitor has about an even chance. verse/sync.html copies 4*SEG as WALK_FRAMES to time its bloom (a face's walks, 4*SEG_F frames, are not timed by it): change both
-                                                        # of seeing one subject become the next (was 12: 48 frames, 2 minutes; README, Sleepwalking)
+SEG = 4                                                 # frames from one knot to the next: 16 a dream, 40-46 s, so a 20 s visitor has about an even chance
+                                                        # of seeing one subject become the next (was 12: 48 frames, 2 minutes; README, Sleepwalking).
+                                                        # verse/sync.html copies 4*SEG as WALK_FRAMES to time its bloom (a face's walks, 4*SEG_F frames,
+                                                        # are not timed by it): change both, and code/test_spring.py fails while they differ
 QMAX, PREROLL, CAD = 6, 3, (2.5, 3.5)                   # frames held for an even pace; held before the first; seconds a frame
 MJ_EXT = ('.png', '.jpg', '.jpeg', '.webp')
 
@@ -76,7 +78,8 @@ GLASS = {'soap bubble': 'clear glass soap bubble'}       # her bubbles are clear
 def prompts(state):
     """Functionally endless prompts: three subjects (hers, at most one other vanitas object), in an order, a mood and sometimes a
     light. The space is walked by a stride that visits every prompt once, in a scrambled order, without storing it; the place in
-    it survives a restart. At a dream every two minutes it would take years to come round."""
+    it survives a restart. A dream takes two of them (WORDS_MIX); at a dream every 40 to 46 s the 1.3 million come round in
+    about ten months."""
     trios = [c for c in itertools.combinations(CORE + NOTES, 3) if sum(x in NOTES for x in c) <= 1
              and any(x in c for x in ('skull', 'soap bubble')) and any(x in c for x in CORE[:4] + ['skull'])]
     orders = list(itertools.permutations(range(3)))
@@ -160,6 +163,7 @@ class Inbox:
 class Feed:
     def __init__(self, keep=60):
         os.makedirs(FEED, exist_ok=True); self.keep, self.seq, self.last, self.every, self.up = keep, 0, None, 2.0, None
+        self.last_now = None                            # what now.json last said
         self.lock = threading.Lock()                    # the dreaming thread changes the state while the pouring thread saves it
         try: self.state = json.load(open(os.path.join(FEED, 'state.json')))
         except Exception: self.state = {'i': 0, 'life': 7}
@@ -181,7 +185,7 @@ class Feed:
         for old in (f'f{seq - self.keep:06d}.jpg', f'f{seq - self.keep:06d}_s.jpg'):
             if os.path.exists(os.path.join(FEED, old)): os.remove(os.path.join(FEED, old))
     def rest(self):                                 # the tap closed: say so at once, then make nothing until it opens
-        if getattr(self, 'last_now', None): self.write('now.json', dict(self.last_now, tap=False, t=time.time()))
+        if self.last_now: self.write('now.json', dict(self.last_now, tap=False, t=time.time()))
         while not TAP['on']: time.sleep(0.25)
         self.last = None
     def write(self, name, obj):
@@ -190,7 +194,7 @@ class Feed:
         os.replace(tmp, os.path.join(FEED, name))
 
 FACES = []                                          # at most one face waiting, in memory only
-FACE_SEEN = {'at': 0., 'sent': 0.}                  # when a frame from the sink's camera last came, and when one last held a face
+FACE_SEEN = {'at': 0., 'sent': 0.}                  # when a frame from the sink's camera last held a face, and when one last came
 TAP = {'on': True}                                  # the sink's lever: down, generation stops, no data flows, and every basin drains
 def wait_tap():
     while not TAP['on']: time.sleep(0.25)
@@ -301,15 +305,14 @@ def look(im):                                   # mean light, and how much of th
     x = np.asarray(im.convert('RGB'), np.float32)
     return float((0.299*x[..., 0] + 0.587*x[..., 1] + 0.114*x[..., 2]).mean()), float(((x[..., 0] - x[..., 2]) > 40).mean())
 
-def seed_of(k): return secrets.randbits(62)    # a noise of its own for every dream, drawn fresh (one shared noise imprints one picture on all)
+def new_seed(): return secrets.randbits(62)    # a noise of its own for every dream, drawn fresh (one shared noise imprints one picture on all)
 
 def parse_args():
     ap = argparse.ArgumentParser(); ap.add_argument('--sheet', type=int, default=0)
     ap.add_argument('--out', default=''); ap.add_argument('--inbox', default='')
     ap.add_argument('--dry', action='store_true'); ap.add_argument('--lan', action='store_true'); ap.add_argument('--port', type=int, default=8770)
     ap.add_argument('--public', action='store_true')
-    a = ap.parse_args()
-    return a
+    return ap.parse_args()
 
 def serve_basin(a):
     """veritas, the web basin, from this Mac (and through a tunnel with --public); with --dry that is all, forever: the water off."""
@@ -429,7 +432,7 @@ def walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed
     dreamed). The words come from words_of, the picks from rng; a face from take_face turns a dream toward the one at the sink."""
     import torch
     from latent import slerp                         # the curves of the walk
-    def keyframe(K, k, inbox=None):
+    def keyframe(K, inbox=None):
         """Where the walk heads next: the face at the sink if one is waiting, else her newest Midjourney image, else a new dream."""
         ref = take_face()
         if ref is None and inbox is not None:
@@ -439,7 +442,7 @@ def walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed
                 pull = taste_h[h] if h in taste_h else add_taste(im, h)
                 print(f'midjourney: {name}: {words}', flush=True)
                 p = sd_prompt(words)
-                return Knot(z=taste[pull], words=words, E=embed(p)[0], pull=pull, seed=seed_of(k), key=True, mj=True, prompt=p)
+                return Knot(z=taste[pull], words=words, E=embed(p)[0], pull=pull, seed=new_seed(), key=True, mj=True, prompt=p)
         with feed.lock: words, prompt = next(words_of); words2, prompt2 = next(words_of)
         mix = rng.uniform(*WORDS_MIX)                # between two prompts, at a weight of its own: the words never repeat
         pull, s = None, rng.uniform(*DREAM_S)
@@ -457,7 +460,7 @@ def walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed
         E = torch.lerp(embed(prompt)[0], embed(prompt2)[0], mix)
         words = f"{words} ~ {words2.replace('vanitas ', '', 1)}"
         if ip is not None: E, words = EF, 'vanitas [your face, in marble, eyes closed] --oref you'   # the words say what the water dreams
-        sd = seed_of(k); return Knot(z=dream_lat(init, E, s, STEPS, sd, ip, OREF_W, NEF if ip is not None else None), words=words, E=E, pull=pull, seed=sd, key=True, mj=False, prompt=prompt, ip=ip)
+        sd = new_seed(); return Knot(z=dream_lat(init, E, s, STEPS, sd, ip, OREF_W, NEF if ip is not None else None), words=words, E=E, pull=pull, seed=sd, key=True, mj=False, prompt=prompt, ip=ip)
     def detour(A, B, target=None):
         """The bend of the way from A to B: their middle, pulled toward a third of her images (or the face at the sink)."""
         j = None
@@ -473,7 +476,7 @@ def walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed
         return Knot(z=z, words=B.words, key=False, mj=False)
     return keyframe, detour, waypoint
 
-def contact_sheet(a, K0, k, keyframe, detour, waypoint, dec, looks):
+def contact_sheet(a, K0, keyframe, detour, waypoint, dec, looks):
     """--sheet N: N dreams on one contact sheet, and one walk strip from the first still to the first dream, each step timed."""
     from PIL import Image
     from harmonize import harmonize                 # the palette lock the sources were graded with
@@ -482,7 +485,7 @@ def contact_sheet(a, K0, k, keyframe, detour, waypoint, dec, looks):
         m = min(int(s), len(win) - 4); return catmull(s - m, *win[m:m + 4])
     out = a.out or FEED; os.makedirs(out, exist_ok=True); keys, tt = [K0], []
     for j in range(a.sheet):
-        t0 = time.time(); keys.append(keyframe(keys[-1], k + j)); tt.append(time.time() - t0); l, w = look(dec(keys[-1].z))
+        t0 = time.time(); keys.append(keyframe(keys[-1])); tt.append(time.time() - t0); l, w = look(dec(keys[-1].z))
         print(f'{tt[-1]:.1f}s  {keys[-1].words}   (light {l:.0f}, warm {w:.3f})', flush=True)
     print(f'hers: light {min(x[0] for x in looks):.0f} to {max(x[0] for x in looks):.0f}, warm {min(x[1] for x in looks):.3f} to '
           f'{max(x[1] for x in looks):.3f}, mean {sum(x[1] for x in looks)/len(looks):.3f}', flush=True)
@@ -497,7 +500,7 @@ def contact_sheet(a, K0, k, keyframe, detour, waypoint, dec, looks):
     s = Image.new('RGB', (len(strip)*240, 180)); [s.paste(f.resize((240, 180)), (i*240, 0)) for i, f in enumerate(strip)]; s.save(os.path.join(out, 'walk.jpg'), quality=85)
     cols = 4; sh = Image.new('RGB', (cols*320, -(-a.sheet//cols)*240))
     for i, K in enumerate(keys[1:]): sh.paste(harmonize(dec(K.z)).resize((320, 240)), ((i % cols)*320, (i//cols)*240))
-    sh.save(os.path.join(out, 'sheet.jpg'), quality=85); print(f'dream: {sum(tt)/len(tt):.1f}s on average; sheet in {out}', flush=True); return
+    sh.save(os.path.join(out, 'sheet.jpg'), quality=85); print(f'dream: {sum(tt)/len(tt):.1f}s on average; sheet in {out}', flush=True)
 
 def open_tap(a, feed, K0, dec):
     """The live water's plumbing: her Midjourney inbox, the upscaler, and a thread that pours frames at an even pace; the first
@@ -529,7 +532,7 @@ def open_tap(a, feed, K0, dec):
     threading.Thread(target=pour, daemon=True).start()
     return inbox, frames, ema, cadence
 
-def flow(K, k, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox, frames, ema, cadence):
+def flow(K, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox, frames, ema, cadence):
     """The water, forever: the next keyframe, its waypoints, and every frame of the curve through them into the queue. A face
     arriving or leaving turns the walk where it is (Cut); a GPU error starts it again from the last dream."""
     import torch
@@ -545,7 +548,7 @@ def flow(K, k, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inb
     while True:
         try:
             wait_tap()
-            t0 = time.time(); B = keyframe(K, k, inbox); k += 1; t_key = time.time() - t0
+            t0 = time.time(); B = keyframe(K, inbox); t_key = time.time() - t0
             busy, made, seen = t_key, 0, None           # GPU seconds this dream, frames it made, its light and warmth
             if jump:
                 jump = False
@@ -614,13 +617,13 @@ def main():
     take_face = watch_faces(enc, ip_of, OREF)
     drift, watch = light_watch(looks)
     keyframe, detour, waypoint = walk(feed, words_of, rng, taste, taste_h, add_taste, drift, take_face, embed, EF, NEF, dream_lat, OREF)
-    k = feed.state['i']; pull0 = rng.randrange(len(taste))
-    K0 = Knot(z=taste[pull0], words='vanitas', E=E0, pull=pull0, seed=seed_of(k - 1), key=True, mj=False, prompt=sd_prompt('vanitas'))
+    pull0 = rng.randrange(len(taste))
+    K0 = Knot(z=taste[pull0], words='vanitas', E=E0, pull=pull0, seed=new_seed(), key=True, mj=False, prompt=sd_prompt('vanitas'))
     print(f'awake in {time.time() - t_wake:.0f}s', flush=True)
     if a.sheet:
-        return contact_sheet(a, K0, k, keyframe, detour, waypoint, dec, looks)
+        return contact_sheet(a, K0, keyframe, detour, waypoint, dec, looks)
     inbox, frames, ema, cadence = open_tap(a, feed, K0, dec)
-    flow(K0, k, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox, frames, ema, cadence)
+    flow(K0, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inbox, frames, ema, cadence)
 
 
 if __name__ == '__main__':

@@ -42,7 +42,7 @@ def run_flow(dreams, oref=False, face_at=(), stumble_at=None, mj_at=None, camera
     def take_face():
         n['look'] += 1
         return (0.25, 'their face') if any(a <= n['look'] < b for a, b in face_at) else None
-    def keyframe(K, k, inbox=None):
+    def keyframe(K, inbox=None):
         n['key'] += 1
         if n['key'] > dreams: raise Done()
         if n['key'] == mj_at: return Knot(z=float(n['key']), words=f"midjourney {n['key']}", E=n['key'], pull=0, seed=n['key'], key=True, mj=True, prompt='p')
@@ -61,7 +61,7 @@ def run_flow(dreams, oref=False, face_at=(), stumble_at=None, mj_at=None, camera
     spring.time = Clock(); spring.FACES[:] = [b'a frame'] if camera_frame else []
     try:
         with contextlib.redirect_stdout(said):
-            spring.flow(K0, 0, keyframe, detour, waypoint, lambda z: round(z, 9), take_face, watch, oref, 'mps', None, Frames(), ema, lambda: 2.5)
+            spring.flow(K0, keyframe, detour, waypoint, lambda z: round(z, 9), take_face, watch, oref, 'mps', None, Frames(), ema, lambda: 2.5)
     except Done: pass
     finally: spring.time = real; del spring.FACES[:]
     return list(EVENTS), said.getvalue(), ema
