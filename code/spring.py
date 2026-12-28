@@ -281,8 +281,9 @@ TUNNEL_LOOK = (2, 15)       # seconds between looks at cloudflared's own /ready:
 TUNNEL_DOWN = 60            # seconds without a connection before cloudflared is started again; it mends shorter drops itself
 TUNNEL_AGAIN = (5, 300)     # seconds before the next cloudflared: doubled each time a tunnel dies young, so never a tight loop
 TUNNEL_HELD = 600           # a tunnel that had a connection this long did not die young: the wait goes back to the first
-TUNNEL_NAMED = (900, 7200)  # seconds a connected tunnel may wait for public DNS to carry its name before a new one is started: a new name
-                            # took 208 s on 28 Dec 2026; doubled each time one is given up, so a slower Cloudflare is still outwaited
+TUNNEL_NAMED = (3600, 14400)  # seconds a connected tunnel may wait for public DNS to carry its name before a new one is started. Measured
+                            # 28 Dec 2026: 208 s, under 300 s, and 1033 s (that one with a second quick tunnel open from the same Mac), so the
+                            # first patience is about three of the longest; doubled each time a name is given up, back to the first once one appears
 NAME_LOOK = 30              # seconds between asks of public DNS while the name is not there yet
 POINT_AGAIN = (15, 900)     # seconds before the pointer is tried again: doubled after each failure (GitHub down, the network away)
 
