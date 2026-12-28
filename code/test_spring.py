@@ -2,7 +2,7 @@
 # Checks of the spring that need no GPU and no model, so they can run beside the live water:   python3 code/test_spring.py
 #   the walk     flow() driven by stand-in dreams: the order of every frame, detour and turn, pinned (WALK below)
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
-#   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why
+#   the feed     what a basin may fetch; a failed upscale says why and still writes its frame
 #   the words    every prompt once before any repeats
 import contextlib, hashlib, io, os, queue, re, sys, tempfile, types, unittest
 
@@ -101,6 +101,32 @@ class TheFeed(unittest.TestCase):
             self.assertFalse(spring.SHOWN.match(no), no)
     def test_words(self):
         self.assertEqual(spring.sd_prompt('vanitas [skull, soap bubble]'), 'vanitas, skull, clear glass soap bubble, ' + spring.STYLE)
+
+class Pipe:
+    """The pipe to an upscaler that answers every frame the same way (None: not at all)."""
+    def __init__(self, answer): self.answer = answer
+    def send(self, job): pass
+    def poll(self, secs): return self.answer is not None
+    def recv(self): return self.answer
+    def close(self): pass
+
+class TheUpscaler(unittest.TestCase):
+    def write(self, answer):
+        from PIL import Image
+        up = upscale.Upscaler.__new__(upscale.Upscaler)                   # no process, no model: only the hand-over
+        up.conn, up.proc, up.frames, up.took, up.start = Pipe(answer), types.SimpleNamespace(kill=lambda: None), 0, 0., lambda: None
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(said):
+            big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
+            up.write(Image.new('RGB', (8, 6)), big, small)
+            sizes = [Image.open(f).size for f in (big, small) if os.path.exists(f)]
+        return said.getvalue(), sizes
+    def test_a_failed_upscale_says_why_and_still_writes_the_frame(self):
+        for answer, why in (('error: [Errno 28] No space left on device', 'No space left on device'), (None, 'no answer in 20 s')):
+            said, sizes = self.write(answer)
+            self.assertIn(why, said); self.assertEqual(sizes, [(32, 24), (16, 12)])
+    def test_a_good_upscale_says_nothing(self):
+        self.assertEqual(self.write('ok'), ('', []))                      # the stand-in upscaler wrote no file, and nothing was enlarged plainly
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):
