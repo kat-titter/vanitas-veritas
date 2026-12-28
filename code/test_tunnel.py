@@ -2,17 +2,19 @@
 # Checks of the spring's public tunnel that need no GPU, no Cloudflare and no GitHub, so they can run beside the live water:
 #   python3 code/test_tunnel.py
 # tunnel() runs in a child process with stand-ins for cloudflared and gh first on its PATH, and its waits cut to fractions of a second.
+# The watchdog's checks talk to the stand-in over 127.0.0.1, as the spring does to cloudflared; where that is refused (a sandbox
+# with no network) they are skipped and say so, and the checks of the parts still run.
 #   the watchdog  cloudflared exits, or stays up with no connection to Cloudflare: it alone is started again, the pointer rewritten
 #   the pointer   a write that fails is tried again, each wait twice the last, until it lands; an error line is not an address
 #   the stop rule tunnels that die young are started again at a doubling wait up to a cap; one that held puts the wait back
 #   the way out   a plain kill of the spring stops its cloudflared too
 #   the log       --log keeps its file under the cap, with the part before in FILE.1
 #   the agent     code/sink.sh spring writes a launch agent that runs this spring, kept awake, public, logged, and removes it
-import importlib.util, json, os, plistlib, re, shutil, signal, site, subprocess, sys, tempfile, time, unittest
+import importlib.util, json, os, plistlib, re, shutil, signal, site, socket, subprocess, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-WAITS = dict(TUNNEL_LOOK=(0.05, 0.1), TUNNEL_DOWN=0.4, TUNNEL_AGAIN=(0.1, 0.8), TUNNEL_HELD=0.5, POINT_AGAIN=(0.1, 0.4))   # the spring's own waits, in fractions of a second
+WAITS = dict(TUNNEL_LOOK=(0.05, 0.1), TUNNEL_DOWN=3, TUNNEL_AGAIN=(0.1, 0.8), TUNNEL_HELD=0.5, POINT_AGAIN=(0.1, 0.4))   # the spring's own waits, cut short; TUNNEL_DOWN still longer than a stand-in takes to start on a busy Mac
 
 # The stand-in cloudflared: each start is one life, read from plan.json (the last life repeats). It prints its address the way
 # cloudflared does, answers /ready on the --metrics port with cloudflared's own body (200 with a connection, 503 without), holds
@@ -70,6 +72,13 @@ def until(cond, secs=40):
     while time.time() < end and not cond(): time.sleep(0.05)
     return cond()
 
+def loopback():
+    """Whether this process may listen and connect on 127.0.0.1."""
+    try:
+        with socket.socket() as a, socket.socket() as b: a.bind(('127.0.0.1', 0)); a.listen(1); b.connect(a.getsockname())
+        return True
+    except OSError: return False
+
 def alive(pid):
     try: os.kill(pid, 0); return True
     except ProcessLookupError: return False
@@ -103,6 +112,7 @@ def drive(d):
     spring.tunnel(0)
     while True: time.sleep(0.05)
 
+@unittest.skipUnless(loopback(), "no listening on 127.0.0.1 here, so cloudflared's /ready cannot be stood in for")
 class Watchdog(unittest.TestCase):
     def scene(self, *a, **k):
         s = Scene(*a, **k); self.addCleanup(s.close); return s
@@ -124,13 +134,13 @@ class Watchdog(unittest.TestCase):
         self.assertTrue(until(lambda: not alive(first), 10), 'the cloudflared with the dead tunnel must be stopped')
         self.assertTrue(alive(second))
         self.assertTrue(s.said(r'public: the tunnel has no connection to Cloudflare'))
-        self.assertTrue(s.said(r'public: no connection for 0\.4 s; stopping cloudflared \(pid %d\)' % first))
+        self.assertTrue(s.said(r'public: no connection for 3 s; stopping cloudflared \(pid %d\)' % first))
         self.assertIsNone(s.pr.poll())
 
     def test_never_restarted_while_it_holds(self):          # the control: with a connection, the same watchdog leaves cloudflared alone
         s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')])
         self.assertTrue(until(lambda: s.landed() == [feed('one-fake-tunnel')]), s.read('log'))
-        time.sleep(4*WAITS['TUNNEL_DOWN'])
+        time.sleep(2*WAITS['TUNNEL_DOWN'])
         self.assertEqual(len(s.launches()), 1); self.assertEqual(len(s.puts()), 1)
 
     def test_pointer_fails_twice_then_lands(self):
@@ -149,7 +159,7 @@ class Watchdog(unittest.TestCase):
 
     def test_a_tunnel_that_held_puts_the_wait_back(self):
         young = dict(then='exit')
-        s = self.scene([young, young, dict(addr='held-fake-tunnel', up=2.0, then='exit'), dict(addr='next-fake-tunnel', up=3600, then='exit')])
+        s = self.scene([young, young, dict(addr='held-fake-tunnel', up=4.0, then='exit'), dict(addr='next-fake-tunnel', up=3600, then='exit')])
         self.assertTrue(until(lambda: s.landed()[-1:] == [feed('next-fake-tunnel')]), s.read('log'))
         self.assertEqual(s.said(r'the next cloudflared starts in ([\d.]+) s'), ['0.2', '0.4', '0.1'])
 
@@ -160,16 +170,35 @@ class Watchdog(unittest.TestCase):
         self.assertEqual(s.pr.wait(20), 0)
         self.assertTrue(until(lambda: not alive(s.launches()[0]), 10))
 
+class Parts(unittest.TestCase):                              # the keeper's parts alone: no process, no socket
+    def quiet(self, f, *a):
+        with open(os.devnull, 'w') as null:
+            out, sys.stdout = sys.stdout, null
+            try: return f(*a)
+            finally: sys.stdout = out
+
     def test_an_error_line_is_not_an_address(self):
-        import spring, threading
+        import spring
         lines = ['ERR failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": dial tcp\n', 'INF |  https://one-fake-tunnel.trycloudflare.com  |\n',
                  'INF reconnected https://one-fake-tunnel.trycloudflare.com\n']
         seen, news = [], threading.Event()
-        with open(os.devnull, 'w') as null:
-            out, sys.stdout = sys.stdout, null
-            try: spring.read_address(type('P', (), {'stderr': lines}), seen, news)
-            finally: sys.stdout = out
+        self.quiet(spring.read_address, type('P', (), {'stderr': lines}), seen, news)
         self.assertEqual(seen, ['https://one-fake-tunnel.trycloudflare.com']); self.assertTrue(news.is_set())
+
+    def test_pointer_waits_twice_as_long_after_each_failure(self):
+        import spring
+        tries, answers, clock = [], [False, False, False, True], [1000.0]
+        def point(feed): tries.append((clock[0], feed)); return answers[len(tries) - 1]
+        old = spring.point, spring.time, spring.POINT_AGAIN
+        spring.point, spring.time, spring.POINT_AGAIN = point, type('T', (), {'time': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), (15, 40)
+        try:
+            p = spring.Pointer(); p.aim('A')
+            for _ in range(200): self.quiet(p.tick); clock[0] += 1      # a tick a second: tried at 0, then 15, 30 and 40 s after the failures before
+            p.aim('A'); self.quiet(p.tick)                              # the same address again asks for nothing
+            self.assertEqual(tries, [(1000.0, 'A'), (1015.0, 'A'), (1045.0, 'A'), (1085.0, 'A')])
+            p.aim('B'); answers.append(True); self.quiet(p.tick)        # a new address is tried at once
+            self.assertEqual(tries[-1], (1200.0, 'B'))
+        finally: spring.point, spring.time, spring.POINT_AGAIN = old
 
 class Log(unittest.TestCase):
     def test_log_stays_under_its_cap(self):
