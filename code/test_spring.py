@@ -104,7 +104,7 @@ class TheFeed(unittest.TestCase):
     def test_a_basin_may_fetch_only_the_note_and_the_frames(self):
         for ok in ('/feed/now.json', '/feed/f000123.jpg', '/feed/f000123_s.jpg', '/feed/f1000000.jpg', '/feed/f1000000_s.jpg'):
             self.assertTrue(spring.SHOWN.match(ok), ok)             # frame 1,000,000 has seven digits: f'{seq:06d}' pads, it never cuts
-        for no in ('/feed/key', '/feed/state.json', '/feed/github_token', '/feed/../code/spring.py', '/feed/f123.jpg', '/feed/.now.json'):
+        for no in ('/feed/key', '/feed/state.json', '/feed/github_token', '/feed/../code/spring.py', '/feed/f123.jpg', '/feed/.now.json', '/feed/f0000007.jpg'):
             self.assertFalse(spring.SHOWN.match(no), no)
     def feed_of(self, names, then):
         """A feed folder holding these files, with its newest frame noted as 100; then(feed, folder) looks at it."""
@@ -137,8 +137,8 @@ class TheFeed(unittest.TestCase):
     def test_frame_names_past_six_digits(self):
         def then(feed, d):
             self.assertEqual(feed.seq, 1000003)                     # read from the newest frame on disk, though the note says 100
-            feed.sweep(); self.assertEqual(sorted(os.listdir(d)), ['f1000003.jpg', 'state.json'])
-        self.feed_of(['state.json', 'f999940.jpg', 'f999940_s.jpg', 'f1000003.jpg'], then)
+            feed.sweep(); self.assertEqual(sorted(os.listdir(d)), ['f0000007.jpg', 'f1000003.jpg', 'f9000000.jpeg', 'state.json'])
+        self.feed_of(['state.json', 'f999940.jpg', 'f999940_s.jpg', 'f1000003.jpg', 'f0000007.jpg', 'f9000000.jpeg'], then)   # the last two: not names the spring writes
     def test_words(self):
         self.assertEqual(spring.sd_prompt('vanitas [skull, soap bubble]'), 'vanitas, skull, clear glass soap bubble, ' + spring.STYLE)
 
