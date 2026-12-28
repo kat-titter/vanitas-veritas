@@ -3,9 +3,10 @@
 # machine:   python3 code/test_spring.py
 #   the walk     flow() driven by stand-in dreams: the order of every frame, detour and turn, pinned (WALK below)
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
-#   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why and still writes its frame
+#   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
+#                frame, and does not hold the pour while a new upscaler loads
 #   the words    every prompt once before any repeats
-import contextlib, hashlib, importlib.util, io, os, queue, re, sys, tempfile, types, unittest
+import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, sys, tempfile, threading, time, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -151,19 +152,59 @@ class Pipe:
     def recv(self): return self.answer
     def close(self): pass
 
+class NewPipe(Pipe):
+    """The pipe to an upscaler that has just been started: its first word is its hello, said only once its model has loaded
+    (the test sets `loaded`); EOFError as the hello is an upscaler that died while loading. After the hello it answers 'ok'."""
+    def __init__(self, hello): super().__init__('ok'); self.first, self.loaded, self.greeted = hello, threading.Event(), False
+    def poll(self, secs): return self.greeted or self.loaded.wait(secs)
+    def recv(self):
+        if self.greeted: return self.answer
+        self.greeted = True
+        if self.first is EOFError: raise EOFError()
+        return self.first
+
+class NoProcesses:
+    """Stands in for multiprocessing while it is in use: no process is started, and every pipe and every kill is kept to look at.
+    hellos: what each new upscaler says first, in turn; loads: whether its model loads at once (else when the test says)."""
+    def __init__(self, hellos, loads): self.hellos, self.loads, self.pipes, self.killed = list(hellos), list(loads), [], []
+    def __enter__(self): self.real, multiprocessing.get_context = multiprocessing.get_context, lambda how: self; return self
+    def __exit__(self, *a):
+        multiprocessing.get_context = self.real
+        for pipe in self.pipes: pipe.loaded.set()   # no thread is left waiting for a hello
+    def Pipe(self):
+        pipe = NewPipe(self.hellos.pop(0)); self.pipes.append(pipe)
+        if self.loads.pop(0): pipe.loaded.set()
+        return pipe, types.SimpleNamespace(close=lambda: None)
+    def Process(self, **kw):
+        n = len(self.pipes); return types.SimpleNamespace(start=lambda: None, kill=lambda: self.killed.append(n))
+
+COREML = """error: {
+    NSLocalizedDescription = "Unable to compute the prediction using ML Program.";
+    NSUnderlyingError = "Error Domain=com.apple.appleneuralengine Code=8 \\"status=0x2 : statusType=0x9: Program Inference error\\" UserInfo={NSLocalizedDescription=status=0x2 : statusType=0x9: Program Inference error} (11)";
+}"""                            # the shape of what Core ML says when the Neural Engine refuses a frame: several lines, the reason told twice
+
+def sizes(*files):
+    """The size of each JPEG that was written."""
+    from PIL import Image
+    found = []
+    for f in files:
+        if os.path.exists(f):
+            with Image.open(f) as im: found.append(im.size)
+    return found
+
 @unittest.skipUnless(HAVE_PIL, 'needs Pillow: these write a frame as a real JPEG')
 class TheUpscaler(unittest.TestCase):
     def write(self, answer, frames=0):
         from PIL import Image
         up = upscale.Upscaler.__new__(upscale.Upscaler)                   # no process, no model: only the hand-over
-        up.conn, up.proc, up.frames, up.took, up.start = Pipe(answer), types.SimpleNamespace(kill=lambda: None), frames, 0., lambda: None
+        up.conn, up.proc, up.frames, up.took, up.start, up.plain = Pipe(answer), types.SimpleNamespace(kill=lambda: None), frames, 0., lambda: None, 0
         up.say = print
         said = io.StringIO()
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(said):
             big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
             up.write(Image.new('RGB', (8, 6)), big, small)
-            sizes = [Image.open(f).size for f in (big, small) if os.path.exists(f)]
-        return said.getvalue(), sizes
+            written = sizes(big, small)
+        return said.getvalue(), written
     def test_a_failed_upscale_says_why_and_still_writes_the_frame(self):
         for answer, why in (('error: [Errno 28] No space left on device', 'No space left on device'), (None, 'no answer in 20 s'),
                             (BrokenPipeError(32, 'Broken pipe'), 'BrokenPipeError')):   # the last: an upscaler that has died
@@ -174,6 +215,41 @@ class TheUpscaler(unittest.TestCase):
     def test_every_500th_frame_says_the_pace(self):
         said, sizes = self.write('ok', frames=499)
         self.assertRegex(said, r'^upscale: \d+\.\d\ds a frame over the last 500\n$'); self.assertEqual(sizes, [])
+    def pour(self, up, d):
+        """One frame through write(), as the pour thread does it; fails if write() has not come back in 5 s. Returns the sizes written."""
+        from PIL import Image
+        big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
+        for f in (big, small):
+            if os.path.exists(f): os.remove(f)
+        t = threading.Thread(target=up.write, args=(Image.new('RGB', (8, 6)), big, small), daemon=True); t.start(); t.join(5)
+        self.assertFalse(t.is_alive(), 'write() is waiting: the pour is held')
+        return sizes(big, small)
+    def test_a_new_upscaler_loads_beside_the_pour(self):
+        lines, plain = [], [(32, 24), (16, 12)]
+        with NoProcesses(['Neural Engine', 'Neural Engine'], loads=[True, False]) as mp, tempfile.TemporaryDirectory() as d:
+            up = upscale.Upscaler(lines.append)                           # the first load is waited for
+            self.assertEqual(self.pour(up, d), []); self.assertEqual(lines, ['upscale: Real-ESRGAN x4 on the Neural Engine'])
+            mp.pipes[0].answer = COREML                                   # the Neural Engine refuses a frame; the next model is still loading
+            self.assertEqual(self.pour(up, d), plain)                     # held by neither: this is the check that fails if write() waits
+            self.assertEqual((len(mp.pipes), mp.killed), (2, [1]))        # the failed upscaler killed, one new one started
+            self.assertEqual(len(lines), 2); self.assertNotIn('\n', lines[1]); self.assertEqual(lines[1].count('Program Inference error'), 1)
+            self.assertEqual([self.pour(up, d), self.pour(up, d)], [plain, plain])   # frames go on, enlarged plainly, while it loads
+            self.assertEqual((len(mp.pipes), mp.killed, len(lines)), (2, [1], 2))    # and no second upscaler is started beside it
+            mp.pipes[1].loaded.set(); up.loading.join(5)
+            self.assertEqual(self.pour(up, d), [])                        # upscaled again
+            self.assertEqual(lines[2:], ['upscale: Real-ESRGAN x4 on the Neural Engine', 'upscale: back, after 3 frames enlarged plainly'])
+    def test_an_upscaler_that_does_not_start_is_not_tried_again_at_every_frame(self):
+        lines, plain, real = [], [(32, 24), (16, 12)], upscale.LOAD_S
+        upscale.LOAD_S = 0.3
+        try:
+            with NoProcesses([EOFError, 'Neural Engine'], loads=[True, False]) as mp, tempfile.TemporaryDirectory() as d:
+                up = upscale.Upscaler(lines.append)                       # it died while loading
+                self.assertEqual((mp.killed, len(lines)), ([1], 1)); self.assertIn('did not start', lines[0])
+                self.assertEqual(self.pour(up, d), plain); self.assertEqual(len(mp.pipes), 1)   # inside the load's deadline: no new try
+                time.sleep(0.4)
+                self.assertEqual(self.pour(up, d), plain); self.assertEqual(len(mp.pipes), 2)   # past it: the next one is started
+                mp.pipes[1].loaded.set(); up.loading.join(5); self.assertEqual(self.pour(up, d), []); self.assertEqual(mp.killed, [1])
+        finally: upscale.LOAD_S = real
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):
