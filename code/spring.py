@@ -22,7 +22,9 @@
 #   --public                                    and open it to everyone: a Cloudflare quick tunnel from this Mac (no account;
 #                                               the address is printed, and changes each time); needs cloudflared. Each new
 #                                               address is written to verse/spring.json with spring_feed/github_token, or gh
-#                                               (SPRING_POINTER=0: don't)
+#                                               (SPRING_POINTER=0: don't). The tunnel is watched: when Cloudflare drops it,
+#                                               cloudflared alone is started again and the new address written; the dream goes on
+#   --log FILE                                  write all of this to FILE, kept under about 4 MB (FILE.1 holds the part before)
 #   --lan                                       let the sink on the same network drink (binds 0.0.0.0)
 #   --inbox DIR                                 take Midjourney images from DIR instead of source/mj_inbox/
 # Unused since 8 Dec 2026: the sink as built has no camera, and veritas runs with ?sink&key=<spring_feed/key>. With ?camera added, a camera sends a frame every 2 s; when it holds a face,
@@ -31,6 +33,7 @@
 import argparse, glob, hashlib, html, http.server, io, itertools, json, math, os, queue, random, re, secrets, sys, threading, time
 from types import SimpleNamespace as Knot              # a place on the path: a latent, and the words shown on the way to it
 class Cut(Exception): pass                              # the walk turns where it is: someone came to the sink, or left
+def say(*a): print(time.strftime('%m-%d %H:%M:%S'), *a, flush=True)   # every line says when: the log is how a stall or a restart is dated afterwards
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 FEED = os.path.join(ROOT, 'spring_feed')
@@ -240,35 +243,135 @@ def tool(name):
         exe = shutil.which(name, path=d or None)
         if exe: return exe
 
+def log_to(path, cap=4 << 20, every=60):
+    """--log FILE: all the spring says, and the tools it starts, goes to FILE, which stays under about cap bytes: past it the
+    file is copied to FILE.1 and emptied. For a spring started by launchd, which keeps a log open for good and never trims it."""
+    import shutil
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)   # appended: emptying the file leaves no hole before the next line
+    os.dup2(fd, 1); os.dup2(fd, 2)
+    def trim():
+        while True:
+            time.sleep(every)
+            if os.fstat(fd).st_size > cap: shutil.copyfile(path, path + '.1'); os.ftruncate(fd, 0)
+    threading.Thread(target=trim, daemon=True).start()
+
+# ---- the public tunnel. One keeper thread starts cloudflared, asks it whether Cloudflare still holds the tunnel, and when it
+# does not, starts cloudflared again alone: the model stays loaded and the dream goes on. Every step is one dated line.
+TUNNEL_LOOK = (2, 15)       # seconds between looks at cloudflared's own /ready: while it has no connection; while it has one
+TUNNEL_DOWN = 60            # seconds without a connection before cloudflared is started again; it mends shorter drops itself
+TUNNEL_AGAIN = (5, 300)     # seconds before the next cloudflared: doubled each time a tunnel dies young, so never a tight loop
+TUNNEL_HELD = 600           # a tunnel that had a connection this long did not die young: the wait goes back to the first
+POINT_AGAIN = (15, 900)     # seconds before the pointer is tried again: doubled after each failure (GitHub down, the network away)
+
 def tunnel(port):
     """A Cloudflare quick tunnel from this Mac: veritas, public, for as long as the spring runs. Frames are not cached at the
     edge on a quick tunnel, so every viewer drinks from this Mac's upload."""
-    import atexit, signal, subprocess
+    import atexit, signal
     exe = tool('cloudflared')
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # a plain kill still closes the tunnel on the way out
-    if not exe: print('public: cloudflared not found, so veritas stays on this Mac', flush=True); return
-    pr = subprocess.Popen([exe, 'tunnel', '--no-autoupdate', '--url', f'http://127.0.0.1:{port}'], stdout=subprocess.DEVNULL,
-                          stderr=subprocess.PIPE, text=True)
-    atexit.register(pr.terminate)
-    def read():
-        last = None
-        for line in pr.stderr:                              # cloudflared repeats its address on every reconnect: point once per address
-            m = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', line)
-            if m and m.group(0) != last: last = m.group(0); print(f'veritas, public: {last}/', flush=True); point(last + '/feed/')
-        print('public: the tunnel closed; stopping so the spring can start again with a new one', flush=True); os._exit(1)
-    threading.Thread(target=read, daemon=True).start()
+    if not exe: say('public: cloudflared not found, so veritas stays on this Mac'); return
+    now = []                                                # the cloudflared running now
+    atexit.register(lambda: [pr.terminate() for pr in now])
+    threading.Thread(target=keep_tunnel, args=(exe, port, now), daemon=True).start()
+
+def keep_tunnel(exe, port, now):
+    """For as long as the spring runs: one cloudflared after another (one_tunnel), with a wait between them that doubles while
+    tunnels die young and goes back to the first after one that held."""
+    pointer, wait = Pointer(), TUNNEL_AGAIN[0]
+    try:
+        while True:
+            try: up = one_tunnel(exe, port, now, pointer)
+            except OSError as e: up = 0; say(f'public: cloudflared could not be started ({e})')
+            wait = TUNNEL_AGAIN[0] if up >= TUNNEL_HELD else min(2*wait, TUNNEL_AGAIN[1])
+            say(f'public: the next cloudflared starts in {wait:g} s'); time.sleep(wait)
+    except Exception:                                       # a keeper that died would leave the spring dreaming to nobody: stop whole,
+        import traceback                                    # as the spring did before it had a keeper, and be started again
+        traceback.print_exc(); say('public: the tunnel keeper failed; stopping so the spring starts again whole')
+        for pr in now: pr.terminate()
+        os._exit(1)
+
+def one_tunnel(exe, port, now, pointer):
+    """Start cloudflared with a metrics port of its own, stay with it while its tunnel lives, then stop it. Returns the seconds
+    its tunnel had a connection."""
+    import socket, subprocess
+    with socket.socket() as s: s.bind(('127.0.0.1', 0)); metrics = s.getsockname()[1]   # free now: /ready there is this cloudflared's, not another's
+    pr = subprocess.Popen([exe, 'tunnel', '--no-autoupdate', '--metrics', f'127.0.0.1:{metrics}', '--url', f'http://127.0.0.1:{port}'],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    now[:] = [pr]; seen, news = [], threading.Event()
+    say(f'public: cloudflared started (pid {pr.pid})')
+    reader = threading.Thread(target=read_address, args=(pr, seen, news), daemon=True); reader.start()
+    up = watch_tunnel(pr, metrics, seen, news, pointer)
+    pr.terminate()
+    try: pr.wait(10)
+    except subprocess.TimeoutExpired: pr.kill(); pr.wait()
+    reader.join(5)
+    return up
+
+def read_address(pr, seen, news):
+    """cloudflared's own lines: each new public address goes into seen. It repeats its address on every reconnect; a quick
+    tunnel's name is words joined by hyphens, which keeps api.trycloudflare.com in an error line from being taken for one."""
+    for line in pr.stderr:
+        m = re.search(r'https://[a-z0-9]+(-[a-z0-9]+)+\.trycloudflare\.com', line)
+        if m and m.group(0) not in seen[-1:]: seen.append(m.group(0)); say(f'veritas, public: {m.group(0)}/'); news.set()
+    news.set()                                              # its lines ended: it has exited, and the keeper need not wait for its next look
+
+def ready(metrics):
+    """How many connections to Cloudflare cloudflared says it holds (its own /ready, which answers 503 with the count in the
+    body when there are none); 0 when it does not answer at all."""
+    import http.client
+    c = http.client.HTTPConnection('127.0.0.1', metrics, timeout=5)
+    try: c.request('GET', '/ready'); return int(json.loads(c.getresponse().read())['readyConnections'])
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError): return 0
+    finally: c.close()
+
+class Link:
+    """Whether one cloudflared has a connection to Cloudflare, by its own /ready: since when it has none, and the seconds it has had one."""
+    def __init__(self): self.up, self.since, self.down = 0., None, time.time()
+    def look(self, n, address):                             # n connections ready now: say so when that changed
+        if n and self.down is not None:
+            self.down, self.since = None, time.time(); say(f'public: the tunnel is up ({n} ready): {address}')
+        elif not n and self.down is None:
+            self.down = time.time(); self.up += self.down - self.since; say('public: the tunnel has no connection to Cloudflare')
+    def lost(self): return self.down is not None and time.time() - self.down >= TUNNEL_DOWN
+    def held(self): return self.up + (time.time() - self.since if self.down is None else 0.)
+
+def watch_tunnel(pr, metrics, seen, news, pointer):
+    """Stay with one cloudflared until it exits, or has had no connection to Cloudflare for TUNNEL_DOWN seconds: a quick tunnel
+    Cloudflare has dropped never comes back, cloudflared only retries for ever. While it has a connection the pointer is kept
+    on its address. Returns the seconds it had one."""
+    link = Link()
+    while pr.poll() is None and not link.lost():
+        news.wait(TUNNEL_LOOK[link.down is None]); news.clear()   # woken early by a new address, or by cloudflared's exit
+        n = ready(metrics); link.look(n, (seen or ['cloudflared printed no address'])[-1])
+        if n and seen: pointer.aim(seen[-1] + '/feed/'); pointer.tick()
+    say(f'public: cloudflared exited ({pr.returncode})' if pr.poll() is not None else
+        f'public: no connection for {TUNNEL_DOWN} s; stopping cloudflared (pid {pr.pid}), the spring dreams on')
+    return link.held()
+
+class Pointer:
+    """Where the public basin is told to look, written until it lands: aim(feed) names the address, tick() tries it when a
+    try is due and waits twice as long after each failure."""
+    def __init__(self): self.want = self.have = None; self.due, self.wait = 0., POINT_AGAIN[0]
+    def aim(self, feed):
+        if feed != self.want: self.want, self.due, self.wait = feed, 0., POINT_AGAIN[0]
+    def tick(self):
+        if self.want == self.have or time.time() < self.due: return
+        if point(self.want): self.have = self.want; return
+        say(f'public basin: the pointer is tried again in {self.wait:g} s'); self.due = time.time() + self.wait; self.wait = min(2*self.wait, POINT_AGAIN[1])
 
 def point(feed):
     """Tell the public basin where the spring is now: verse/spring.json on the site, written through the GitHub API, so the plain
     veritas address finds the water after every restart. On the sink's Mac mini the key is spring_feed/github_token, a fine-grained
-    token that may only write this repository's contents; without it, a gh login; without either, the address stays in the log."""
+    token that may only write this repository's contents; without it, a gh login; without either, the address stays in the log.
+    True when there is nothing left to write; False when the write failed and is worth another try (Pointer)."""
     import base64, subprocess, urllib.request
-    if os.environ.get('SPRING_POINTER') == '0': return
+    if os.environ.get('SPRING_POINTER') == '0': return True
     api, body = 'repos/kat-titter/vanitas-veritas/contents/verse/spring.json', json.dumps({'feed': feed}) + '\n'
     tok_file = os.path.join(FEED, 'github_token')
     tok = open(tok_file).read().strip() if os.path.exists(tok_file) else ''
     gh = None if tok else tool('gh')
-    if not tok and not gh: return
+    if not tok and not gh: return True
     def call(method, data=None):
         if tok:
             rq = urllib.request.Request('https://api.github.com/' + api, method=method, data=data and json.dumps(data).encode(),
@@ -284,11 +387,11 @@ def point(feed):
         return json.loads(r.stdout or '{}') if r.returncode == 0 else {}
     try:
         cur = call('GET')
-        if base64.b64decode(cur.get('content', '')).decode(errors='ignore') == body: print('public basin already points here', flush=True); return
+        if base64.b64decode(cur.get('content', '')).decode(errors='ignore') == body: say('public basin already points here'); return True
         put = {'message': 'spring: where the water is now', 'content': base64.b64encode(body.encode()).decode()}
         if cur.get('sha'): put['sha'] = cur['sha']
-        call('PUT', put); print('public basin points here', flush=True)
-    except Exception as e: print(f'public basin: could not point here ({e})', flush=True)
+        call('PUT', put); say('public basin points here'); return True
+    except Exception as e: say(f'public basin: could not point here ({e})'); return False
 
 # ---- the spring's run: three small helpers, then the steps of main() in the order they run; main() at the bottom is the recipe
 def fill(im):                                   # crop to 4:3, never stretch
@@ -306,6 +409,7 @@ def seed_of(k): return secrets.randbits(62)    # a noise of its own for every dr
 def parse_args():
     ap = argparse.ArgumentParser(); ap.add_argument('--sheet', type=int, default=0)
     ap.add_argument('--out', default=''); ap.add_argument('--inbox', default='')
+    ap.add_argument('--log', default='')
     ap.add_argument('--dry', action='store_true'); ap.add_argument('--lan', action='store_true'); ap.add_argument('--port', type=int, default=8770)
     ap.add_argument('--public', action='store_true')
     a = ap.parse_args()
@@ -585,6 +689,7 @@ def flow(K, k, keyframe, detour, waypoint, dec, take_face, watch, OREF, dev, inb
 
 def main():
     a = parse_args()
+    if a.log: log_to(a.log)
     serve_basin(a)
 
     t_wake = time.time()

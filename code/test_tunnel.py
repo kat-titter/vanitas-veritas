@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+# Checks of the spring's public tunnel that need no GPU, no Cloudflare and no GitHub, so they can run beside the live water:
+#   python3 code/test_tunnel.py
+# tunnel() runs in a child process with stand-ins for cloudflared and gh first on its PATH, and its waits cut to fractions of a second.
+#   the watchdog  cloudflared exits, or stays up with no connection to Cloudflare: it alone is started again, the pointer rewritten
+#   the pointer   a write that fails is tried again, each wait twice the last, until it lands; an error line is not an address
+#   the stop rule tunnels that die young are started again at a doubling wait up to a cap; one that held puts the wait back
+#   the way out   a plain kill of the spring stops its cloudflared too
+#   the log       --log keeps its file under the cap, with the part before in FILE.1
+#   the agent     code/sink.sh spring writes a launch agent that runs this spring, kept awake, public, logged, and removes it
+import importlib.util, json, os, plistlib, re, shutil, signal, site, subprocess, sys, tempfile, time, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+WAITS = dict(TUNNEL_LOOK=(0.05, 0.1), TUNNEL_DOWN=0.4, TUNNEL_AGAIN=(0.1, 0.8), TUNNEL_HELD=0.5, POINT_AGAIN=(0.1, 0.4))   # the spring's own waits, in fractions of a second
+
+# The stand-in cloudflared: each start is one life, read from plan.json (the last life repeats). It prints its address the way
+# cloudflared does, answers /ready on the --metrics port with cloudflared's own body (200 with a connection, 503 without), holds
+# a connection for `up` seconds, then exits ('exit') or stays up with none ('drop'), as a quick tunnel Cloudflare dropped does.
+CLOUDFLARED = '''#!%s
+import http.server, json, os, sys, threading, time
+d = os.environ['FAKE_DIR']
+with open(os.path.join(d, 'launches'), 'a') as f: f.write('%%d\\n' %% os.getpid())
+lives = json.load(open(os.path.join(d, 'plan.json')))['lives']
+me = lives[min(len(open(os.path.join(d, 'launches')).read().split()), len(lives)) - 1]
+conns = [0]
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        code = 200 if conns[0] else 503
+        self.send_response(code); self.end_headers(); self.wfile.write(json.dumps({'status': code, 'readyConnections': conns[0]}).encode())
+    def log_message(self, *a): pass
+port = int(sys.argv[sys.argv.index('--metrics') + 1].split(':')[1])
+threading.Thread(target=http.server.HTTPServer(('127.0.0.1', port), H).serve_forever, daemon=True).start()
+if me.get('error'): print('ERR failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": dial tcp: no route', file=sys.stderr, flush=True)
+if me.get('addr'): print('INF |  https://%%s.trycloudflare.com  |' %% me['addr'], file=sys.stderr, flush=True)
+if me.get('up'): conns[0] = 1; time.sleep(me['up']); conns[0] = 0
+if me['then'] == 'exit': sys.exit(1)
+while True: time.sleep(1)
+''' % sys.executable
+
+# The stand-in gh: GET answers what was last written (nothing yet: exit 1, as gh does on a 404); the first `gh_fail` PUTs fail the
+# way GitHub does when it is down; every PUT is noted in `puts`.
+GH = '''#!%s
+import base64, json, os, sys
+d = os.environ['FAKE_DIR']; a = sys.argv[1:]; store = os.path.join(d, 'pointer.json'); puts = os.path.join(d, 'puts')
+if a[a.index('-X') + 1] == 'GET':
+    if not os.path.exists(store): sys.exit(1)
+    print(open(store).read()); sys.exit(0)
+fields = dict(x.split('=', 1) for i, x in enumerate(a) if a[i - 1] == '-f')
+n = len(open(puts).read().splitlines()) if os.path.exists(puts) else 0
+ok = n >= json.load(open(os.path.join(d, 'plan.json'))).get('gh_fail', 0)
+with open(puts, 'a') as f: f.write(json.dumps({'ok': ok, 'feed': json.loads(base64.b64decode(fields['content']))['feed'], 'message': fields['message']}) + '\\n')
+if not ok: sys.stderr.write('gh: HTTP 503: Service Unavailable\\n'); sys.exit(1)
+json.dump({'content': fields['content'], 'sha': 'sha%%d' %% n}, open(store, 'w')); print('{}')
+''' % sys.executable
+
+def feed(name): return f'https://{name}.trycloudflare.com/feed/'
+
+def read(f):
+    if not os.path.exists(f): return ''
+    with open(f) as h: return h.read()
+
+def write(f, text, mode=0o644):
+    with open(f, 'w') as h: h.write(text)
+    os.chmod(f, mode)
+
+def until(cond, secs=40):
+    """Wait for cond() to hold: long enough for a loaded Mac, over the moment it holds."""
+    end = time.time() + secs
+    while time.time() < end and not cond(): time.sleep(0.05)
+    return cond()
+
+def alive(pid):
+    try: os.kill(pid, 0); return True
+    except ProcessLookupError: return False
+
+class Scene:
+    """One spring's tunnel and no dream: tunnel() in a child process, the two stand-ins first on its PATH."""
+    def __init__(self, lives, gh_fail=0, waits=WAITS):
+        self.d = tempfile.mkdtemp(prefix='tunnel_test_'); os.mkdir(os.path.join(self.d, 'bin'))
+        for name, text in (('cloudflared', CLOUDFLARED), ('gh', GH)):
+            write(os.path.join(self.d, 'bin', name), text, 0o755)
+        write(os.path.join(self.d, 'plan.json'), json.dumps({'lives': lives, 'gh_fail': gh_fail, 'waits': waits}))
+        env = dict(os.environ, FAKE_DIR=self.d, PATH=os.path.join(self.d, 'bin') + os.pathsep + os.environ['PATH']); env.pop('SPRING_POINTER', None)
+        self.out = open(os.path.join(self.d, 'log'), 'w')
+        self.pr = subprocess.Popen([sys.executable, os.path.abspath(__file__), 'drive', self.d], env=env, stdout=self.out, stderr=subprocess.STDOUT)
+    def read(self, name): return read(os.path.join(self.d, name))
+    def launches(self): return [int(x) for x in self.read('launches').split()]
+    def puts(self): return [json.loads(x) for x in self.read('puts').splitlines()]
+    def landed(self): return [p['feed'] for p in self.puts() if p['ok']]
+    def said(self, pattern): return re.findall(pattern, self.read('log'))
+    def close(self):
+        if self.pr.poll() is None: self.pr.kill(); self.pr.wait()
+        for pid in self.launches():
+            if alive(pid): os.kill(pid, signal.SIGKILL)
+        self.out.close(); shutil.rmtree(self.d)
+
+def drive(d):
+    """The child: the spring's tunnel() alone, its waits cut short, the pointer written through the stand-in gh."""
+    import spring
+    spring.FEED = d                                 # no token file here, so point() goes through gh
+    for k, v in json.loads(read(os.path.join(d, 'plan.json')))['waits'].items(): setattr(spring, k, tuple(v) if isinstance(v, list) else v)
+    spring.tunnel(0)
+    while True: time.sleep(0.05)
+
+class Watchdog(unittest.TestCase):
+    def scene(self, *a, **k):
+        s = Scene(*a, **k); self.addCleanup(s.close); return s
+
+    def test_cloudflared_exits(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=0.3, then='exit'), dict(addr='two-fake-tunnel', up=3600, then='exit')])
+        self.assertTrue(until(lambda: s.landed()[-1:] == [feed('two-fake-tunnel')]), s.read('log'))
+        self.assertEqual(s.landed(), [feed('one-fake-tunnel'), feed('two-fake-tunnel')])
+        self.assertEqual(len(s.launches()), 2)
+        self.assertTrue(s.said(r'public: cloudflared exited \(1\)'))
+        self.assertIsNone(s.pr.poll(), 'the spring itself must keep running')
+        self.assertEqual({p['message'] for p in s.puts()}, {'spring: where the water is now'})
+        for line in s.read('log').splitlines(): self.assertRegex(line, r'^\d\d-\d\d \d\d:\d\d:\d\d ')   # every step is one dated line
+
+    def test_no_connection_while_cloudflared_stays_up(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=0.3, then='drop'), dict(addr='two-fake-tunnel', up=3600, then='exit')])
+        self.assertTrue(until(lambda: s.landed()[-1:] == [feed('two-fake-tunnel')]), s.read('log'))
+        first, second = s.launches()
+        self.assertTrue(until(lambda: not alive(first), 10), 'the cloudflared with the dead tunnel must be stopped')
+        self.assertTrue(alive(second))
+        self.assertTrue(s.said(r'public: the tunnel has no connection to Cloudflare'))
+        self.assertTrue(s.said(r'public: no connection for 0\.4 s; stopping cloudflared \(pid %d\)' % first))
+        self.assertIsNone(s.pr.poll())
+
+    def test_never_restarted_while_it_holds(self):          # the control: with a connection, the same watchdog leaves cloudflared alone
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')])
+        self.assertTrue(until(lambda: s.landed() == [feed('one-fake-tunnel')]), s.read('log'))
+        time.sleep(4*WAITS['TUNNEL_DOWN'])
+        self.assertEqual(len(s.launches()), 1); self.assertEqual(len(s.puts()), 1)
+
+    def test_pointer_fails_twice_then_lands(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')], gh_fail=2)
+        self.assertTrue(until(lambda: s.landed() == [feed('one-fake-tunnel')]), s.read('log'))
+        self.assertEqual([p['ok'] for p in s.puts()], [False, False, True])
+        self.assertEqual(s.said(r'the pointer is tried again in ([\d.]+) s'), ['0.1', '0.2'])
+        self.assertEqual(len(s.said(r'could not point here')), 2)
+        self.assertEqual(len(s.launches()), 1, 'a pointer that fails must not restart cloudflared')
+
+    def test_restarts_back_off(self):
+        s = self.scene([dict(error=True, then='exit')])     # every cloudflared dies at once, as with the network away
+        self.assertTrue(until(lambda: len(s.launches()) >= 6), s.read('log'))
+        self.assertEqual(s.said(r'the next cloudflared starts in ([\d.]+) s')[:5], ['0.2', '0.4', '0.8', '0.8', '0.8'])
+        self.assertEqual(s.puts(), [], 'a tunnel that never had a connection is never pointed at')
+
+    def test_a_tunnel_that_held_puts_the_wait_back(self):
+        young = dict(then='exit')
+        s = self.scene([young, young, dict(addr='held-fake-tunnel', up=2.0, then='exit'), dict(addr='next-fake-tunnel', up=3600, then='exit')])
+        self.assertTrue(until(lambda: s.landed()[-1:] == [feed('next-fake-tunnel')]), s.read('log'))
+        self.assertEqual(s.said(r'the next cloudflared starts in ([\d.]+) s'), ['0.2', '0.4', '0.1'])
+
+    def test_a_plain_kill_stops_cloudflared_too(self):
+        s = self.scene([dict(addr='one-fake-tunnel', up=3600, then='exit')])
+        self.assertTrue(until(lambda: s.landed() == [feed('one-fake-tunnel')]), s.read('log'))
+        s.pr.terminate()
+        self.assertEqual(s.pr.wait(20), 0)
+        self.assertTrue(until(lambda: not alive(s.launches()[0]), 10))
+
+    def test_an_error_line_is_not_an_address(self):
+        import spring, threading
+        lines = ['ERR failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": dial tcp\n', 'INF |  https://one-fake-tunnel.trycloudflare.com  |\n',
+                 'INF reconnected https://one-fake-tunnel.trycloudflare.com\n']
+        seen, news = [], threading.Event()
+        with open(os.devnull, 'w') as null:
+            out, sys.stdout = sys.stdout, null
+            try: spring.read_address(type('P', (), {'stderr': lines}), seen, news)
+            finally: sys.stdout = out
+        self.assertEqual(seen, ['https://one-fake-tunnel.trycloudflare.com']); self.assertTrue(news.is_set())
+
+class Log(unittest.TestCase):
+    def test_log_stays_under_its_cap(self):
+        d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d); f = os.path.join(d, 'logs', 'spring.log')
+        code = ("import sys, time; sys.path.insert(0, %r); import spring; spring.log_to(%r, cap=2000, every=0.05)\n"
+                "for i in range(120): print('line %%03d ' %% i + 'x'*91, flush=True); time.sleep(0.01)\n"
+                "sys.stderr.write('the last word\\n'); time.sleep(0.3)") % (HERE, f)
+        r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, '', ''))   # all of it went to the file
+        now, before = read(f).encode(), read(f + '.1').encode()
+        self.assertLess(len(now), 2000 + 2000); self.assertGreater(len(before), 2000)
+        self.assertNotIn(b'\0', now)                                          # emptied, not a hole
+        self.assertTrue(now.endswith(b'the last word\n') or now == b'', now[-80:])
+        kept = [x for x in (before + now).decode().splitlines() if x.startswith('line')]   # FILE.1 is the part before the last emptying, whole lines, in order
+        self.assertTrue(all(len(x) == 100 for x in kept)); self.assertGreater(len(kept), 20)
+        self.assertEqual([int(x[5:8]) for x in kept], list(range(int(kept[0][5:8]), int(kept[0][5:8]) + len(kept))))
+
+@unittest.skipUnless(sys.platform == 'darwin' and all(importlib.util.find_spec(m) for m in ('torch', 'diffusers')), 'the agent is for a Mac that can dream')
+class Agent(unittest.TestCase):
+    def test_sink_sh_spring_writes_and_removes_the_agent(self):
+        d = tempfile.mkdtemp(prefix='tunnel_test_'); self.addCleanup(shutil.rmtree, d); os.mkdir(os.path.join(d, 'bin'))
+        write(os.path.join(d, 'bin', 'launchctl'), '#!/bin/sh\necho "$@" >> "%s/launchctl.calls"\n[ "$1" != print ]\n' % d, 0o755)   # stands in for launchctl: notes each call; nothing is loaded
+        env = dict(os.environ, HOME=d, PATH=os.path.join(d, 'bin') + os.pathsep + os.environ['PATH'], PYTHONUSERBASE=site.getuserbase())   # a home of its own; the packages stay findable
+        r = subprocess.run(['bash', os.path.join(HERE, 'sink.sh'), 'spring'], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        agent = os.path.join(d, 'Library', 'LaunchAgents', 'vanitas.veritas.spring.plist'); log = os.path.join(d, 'Library', 'Logs', 'vanitas', 'vanitas.veritas.spring.log')
+        p = plistlib.loads(read(agent).encode()); args = p['ProgramArguments']
+        self.assertEqual(args[:2] + args[3:], ['/usr/bin/caffeinate', '-i', 'code/spring.py', '--public', '--log', log])
+        self.assertTrue(os.path.isabs(args[2]) and os.access(args[2], os.X_OK), args[2])
+        self.assertEqual((p['RunAtLoad'], p['KeepAlive'], p['ThrottleInterval'], p['WorkingDirectory'], p['StandardErrorPath']), (True, True, 120, ROOT, log))
+        self.assertIn(f'bootstrap gui/{os.getuid()} {agent}', read(os.path.join(d, 'launchctl.calls')))
+        self.assertIn('at login, not at power-on', r.stdout)
+        r = subprocess.run(['bash', os.path.join(HERE, 'sink.sh'), 'remove'], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertFalse(os.path.exists(agent))
+        self.assertIn(f'bootout gui/{os.getuid()}/vanitas.veritas.spring', read(os.path.join(d, 'launchctl.calls')))
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['drive']: drive(sys.argv[2])
+    unittest.main()
