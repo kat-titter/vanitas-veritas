@@ -92,7 +92,17 @@ bash code/setup_sink.sh     # packages, models, cloudflared, two test dreams
 bash code/sink.sh install   # the spring and the full-screen page, at every login
 ```
 
+On any other Mac that should keep the public water running, with no one watching:
+
+```bash
+bash code/sink.sh spring    # only the spring, public: now, at every login, and again whenever it stops
+bash code/sink.sh status    # is it running? its last lines
+bash code/sink.sh remove    # stop, and no longer start at login
+```
+
 The moodboard lives in `source/moodboard/` and the Real-ESRGAN weights in `code/models/` (both local only; `setup_sink.sh` fills them). `--public` writes each new tunnel address to `verse/spring.json`, so the plain veritas address finds the water.
+
+**Staying up.** A quick tunnel can be dropped by Cloudflare while `cloudflared` keeps running and retrying for ever. The spring asks `cloudflared` every 15 s whether it still holds a connection; after 60 s without one it starts `cloudflared` again alone, with the model loaded and the dream going on, and writes the new address to `verse/spring.json`, trying again at a doubling wait until the write lands. Tunnels that die young are started again at a doubling wait, from 10 s up to 5 minutes. `sink.sh` installs a launch agent (`~/Library/LaunchAgents/vanitas.veritas.spring.plist`) that starts the spring under `caffeinate`, starts it again when it exits, and logs to `~/Library/Logs/vanitas/`, where the spring keeps its log under about 4 MB. Its limits: a launch agent starts at login, not at power-on, so after a restart a Mac that waits at its login screen (FileVault on, or no automatic login) has no water until someone logs in; a closed lid or a network that is away still stops the water, and the basin pours its stored dreams meanwhile.
 
 ## Files
 
@@ -105,7 +115,8 @@ documents/ the doc, with its pictures
 
 | path | what it is |
 |---|---|
-| [`code/spring.py`](code/spring.py) | the spring: dreams, walks, upscales, pours, serves veritas |
+| [`code/spring.py`](code/spring.py) | the spring: dreams, walks, upscales, pours, serves veritas, keeps its public tunnel up |
+| [`code/test_tunnel.py`](code/test_tunnel.py) | checks of the tunnel's watchdog, the pointer's retries, the log's cap and the launch agent, with stand-ins for `cloudflared`, `gh` and `launchctl`: no GPU, no network |
 | [`code/upscale.py`](code/upscale.py) | Real-ESRGAN x4: Neural Engine for the spring, GPU for the loop |
 | [`code/latent.py`](code/latent.py) | slerp, Catmull-Rom and the VAE's way in and out |
 | [`code/harmonize.py`](code/harmonize.py) | the palette lock, the one grade every script uses |
