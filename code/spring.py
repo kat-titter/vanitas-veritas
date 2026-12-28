@@ -391,33 +391,38 @@ def named(host):
         r = c.getresponse(); a = json.loads(r.read())
         if r.status != 200 or a.get('Status') not in (0, 3): return None
         if a['Status'] == 3: return False
-        return True if any(x.get('type') == 1 for x in a.get('Answer') or []) else None
+        return True if any(x.get('type') == 1 and x.get('data') for x in a.get('Answer') or []) else None
     except (OSError, http.client.HTTPException, ValueError, AttributeError, TypeError): return None
     finally:
         if c: c.close()
 
 class Name:
     """Whether visitors can find the tunnel. cloudflared has its connection minutes before public DNS carries the new name, and
-    until then the address reaches nobody while /ready says all is well. look(address) asks every NAME_LOOK seconds until the
-    name is there and says when it is; it returns True once the name has been missing for the patience, and the next name is
+    until then the address reaches nobody while /ready says all is well. look(address) has the name asked for every NAME_LOOK
+    seconds until it is there, each ask on a thread of its own so that a slow answer never holds up the keeper's look at the
+    tunnel, and says when it is there; it returns True once the name has been missing for the patience, and the next name is
     given twice as long, back to the first once one appears. An answer that could not be had counts for nothing, and is said
     once, so a check that cannot ask is not taken for one that found all well. One Name for all the tunnels, as the patience
     outlives each."""
-    def __init__(self): self.host, self.patience = None, TUNNEL_NAMED[0]
+    def __init__(self): self.host, self.patience, self.asking, self.heard = None, TUNNEL_NAMED[0], None, []
     def look(self, address):                                # from the keeper's thread, while the tunnel has a connection
         host, t = address.split('//')[-1], time.monotonic()
         if host != self.host: self.host, self.there, self.first, self.due, self.missing, self.deaf = host, False, t, 0., None, False
-        if self.there or t < self.due: return False
-        there, self.due = named(host), t + NAME_LOOK
+        heard = [self.heard.pop(0) for _ in range(len(self.heard))]
+        gone = any([self.hear(there, t) for h, there in heard if h == host])   # an answer about an earlier name is dropped
+        if not (self.there or gone or t < self.due or (self.asking and self.asking.is_alive())):   # one ask at a time
+            self.due = t + NAME_LOOK; self.asking = threading.Thread(target=lambda: self.heard.append((host, named(host))), daemon=True); self.asking.start()
+        return gone
+    def hear(self, there, t):                               # one answer about this name: True when it has been missing for the patience
         if there:
             self.there, self.patience = True, TUNNEL_NAMED[0]
-            say(f'public: {host} is in public DNS {t - self.first:.0f} s after its connection: visitors can reach it')
-        elif there is False and self.missing is None:
-            self.missing = t; say(f'public: {host} is not in public DNS yet, so it reaches nobody; it is given {self.patience:g} s')
-        elif there is False and t - self.missing >= self.patience:
+            say(f'public: {self.host} is in public DNS {t - self.first:.0f} s after its connection: visitors can reach it')
+        elif there is None:
+            if not self.deaf: self.deaf = True; say(f'public: public DNS could not be asked about {self.host}; nothing is done on that, and it is asked again')
+        elif self.missing is None:
+            self.missing = t; say(f'public: {self.host} is not in public DNS yet, so it reaches nobody; it is given {self.patience:g} s')
+        elif t - self.missing >= self.patience:
             self.patience = min(2*self.patience, TUNNEL_NAMED[1]); return True
-        elif there is None and not self.deaf:
-            self.deaf = True; say(f'public: public DNS could not be asked about {host}; nothing is done on that, and it is asked again')
         return False
 
 class Pointer:

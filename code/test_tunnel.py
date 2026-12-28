@@ -280,9 +280,10 @@ class Parts(unittest.TestCase):                              # the keeper's part
             body, status, at = b'', 200, 'request'
             def __init__(self, host, timeout):
                 if isinstance(Dns.body, Exception) and Dns.at == 'connect': raise Dns.body
+                Dns.asked = host, timeout
             def request(self, method, path, headers):
                 if isinstance(Dns.body, Exception): raise Dns.body
-                Dns.path = path
+                Dns.path, Dns.headers = path, headers
             def getresponse(self): return type('R', (), {'read': staticmethod(lambda: Dns.body), 'status': Dns.status})
             def close(self): pass
         old = http.client.HTTPSConnection; http.client.HTTPSConnection = Dns
@@ -296,6 +297,8 @@ class Parts(unittest.TestCase):                              # the keeper's part
                                (OSError('no route'), None), (http.client.RemoteDisconnected('cut'), None)):
                 Dns.body = body; self.assertIs(spring.named('one-fake-tunnel.trycloudflare.com'), want, body)
             self.assertEqual(Dns.path, '/dns-query?name=one-fake-tunnel.trycloudflare.com&type=A')
+            self.assertEqual((Dns.asked, Dns.headers), (('1.1.1.1', 5), {'accept': 'application/dns-json'}))   # a public resolver, a short wait, the answer as JSON
+            Dns.body = b'{"Status":0,"Answer":[{"name":"x","type":1}]}'; self.assertIsNone(spring.named('one-fake-tunnel.trycloudflare.com'))   # an address record with no address
             Dns.body, Dns.at = ssl.SSLError('TLS could not be set up'), 'connect'      # raised before there is a connection to close
             self.assertIsNone(spring.named('one-fake-tunnel.trycloudflare.com'))
             for body in (there, b'{"Status":3}'):                                      # a refusal is no answer, whatever its body says
@@ -309,18 +312,32 @@ class Parts(unittest.TestCase):                              # the keeper's part
         old = spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED
         spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = named, type('T', (), {'monotonic': staticmethod(lambda: clock[0]), 'strftime': time.strftime}), 30, (900, 7200)
         try:
-            n, gone = spring.Name(), []
-            for _ in range(300): gone.append(self.quiet(n.look, 'https://one-fake-tunnel.trycloudflare.com')); clock[0] += 1
+            n = spring.Name()
+            def looks(address, secs):                           # a look a second; each ask is on its own thread: wait for it, so the stood-in clock decides the order
+                gone = []
+                for _ in range(secs): gone.append(self.quiet(n.look, address)); n.asking.join(); clock[0] += 1
+                return gone
+            gone = looks('https://one-fake-tunnel.trycloudflare.com', 300)
             self.assertEqual([t for t, _ in asked], [1000.0, 1030.0, 1060.0, 1090.0])   # every 30 s, and not once it is there
             self.assertEqual(set(gone), {False}); self.assertEqual(n.patience, 900)
-            answers[:] = [False]; asked.clear()                 # the next tunnel's name never comes
-            gone = []
-            for _ in range(1000): gone.append(self.quiet(n.look, 'https://two-fake-tunnel.trycloudflare.com')); clock[0] += 1
-            self.assertEqual(gone.index(True), 900)             # first ask at 1300, given up at the ask 900 s later
+            answers[:] = [False]*30 + [None, None, False]; asked.clear()   # the next tunnel's name never comes, and at the deadline DNS cannot be asked
+            gone = looks('https://two-fake-tunnel.trycloudflare.com', 1000)
+            self.assertEqual(gone.index(True), 961)             # heard missing at 1301; the asks of 2200 and 2230 got no answer, which gives nothing up; given up on the answer to 2260's
             self.assertEqual(n.patience, 1800)                  # and the next is given twice as long
-            answers[:] = [True]; self.quiet(n.look, 'https://three-fake-tunnel.trycloudflare.com')
+            answers[:] = [True]; looks('https://three-fake-tunnel.trycloudflare.com', 2)
             self.assertEqual(n.patience, 900)                   # a name that appears puts the patience back
         finally: spring.named, spring.time, spring.NAME_LOOK, spring.TUNNEL_NAMED = old
+
+    def test_a_slow_answer_from_dns_does_not_hold_up_the_keeper(self):
+        import spring
+        gate, old = threading.Event(), spring.named
+        spring.named = lambda host: gate.wait(20) and None          # public DNS hanging
+        try:
+            n, t0 = spring.Name(), time.time()
+            for _ in range(5): self.assertFalse(n.look('https://one-fake-tunnel.trycloudflare.com'))   # each look passes straight on
+            self.assertLess(time.time() - t0, 1); first = n.asking
+            n.look('https://one-fake-tunnel.trycloudflare.com'); self.assertIs(n.asking, first)        # and starts no second ask
+        finally: gate.set(); spring.named = old; first.join(5)
 
     def test_cloudflared_is_stopped_however_the_watch_ends(self):
         import spring
