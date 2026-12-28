@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# Checks of the spring that need no GPU and no model, so they can run beside the live water:   python3 code/test_spring.py
+# Checks of the spring that need no GPU, no model and no installed package, so they can run beside the live water or on a clean
+# machine:   python3 code/test_spring.py
 #   the walk     flow() driven by stand-in dreams: the order of every frame, detour and turn, pinned (WALK below)
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why and still writes its frame
 #   the words    every prompt once before any repeats
-import contextlib, hashlib, io, os, queue, re, sys, tempfile, types, unittest
+import contextlib, hashlib, importlib.util, io, os, queue, re, sys, tempfile, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -16,6 +17,11 @@ torch = types.ModuleType('torch')
 torch.no_grad = lambda: (lambda f: f)
 torch.mps = types.SimpleNamespace(empty_cache=lambda: EVENTS.append(('gpu memory handed back',)), driver_allocated_memory=lambda: 3*2**30)
 sys.modules['torch'] = torch
+# latent.py also imports numpy and Pillow at its top, for the VAE; the walk uses neither. Where they are not installed a stand-in
+# lets the walk be checked on the standard library alone, and the two checks that write a real JPEG are skipped.
+HAVE_PIL = importlib.util.find_spec('PIL') is not None
+if importlib.util.find_spec('numpy') is None: sys.modules['numpy'] = types.ModuleType('numpy')
+if not HAVE_PIL: sys.modules['PIL'] = types.ModuleType('PIL'); sys.modules['PIL'].Image = None
 import spring, upscale
 from spring import Knot
 
@@ -120,6 +126,7 @@ class Pipe:
     def recv(self): return self.answer
     def close(self): pass
 
+@unittest.skipUnless(HAVE_PIL, 'needs Pillow: these write a frame as a real JPEG')
 class TheUpscaler(unittest.TestCase):
     def write(self, answer):
         from PIL import Image
