@@ -102,36 +102,62 @@ class Settings(unittest.TestCase):
 
 class TheFeed(unittest.TestCase):
     def test_a_basin_may_fetch_only_the_note_and_the_frames(self):
-        for ok in ('/feed/now.json', '/feed/f000123.jpg', '/feed/f000123_s.jpg'): self.assertTrue(spring.SHOWN.match(ok), ok)
+        for ok in ('/feed/now.json', '/feed/f000123.jpg', '/feed/f000123_s.jpg', '/feed/f1000000.jpg', '/feed/f1000000_s.jpg'):
+            self.assertTrue(spring.SHOWN.match(ok), ok)             # frame 1,000,000 has seven digits: f'{seq:06d}' pads, it never cuts
         for no in ('/feed/key', '/feed/state.json', '/feed/github_token', '/feed/../code/spring.py', '/feed/f123.jpg', '/feed/.now.json'):
             self.assertFalse(spring.SHOWN.match(no), no)
-    def test_frames_left_by_an_unclean_stop_go_at_the_next_start(self):
+    def feed_of(self, names, then):
+        """A feed folder holding these files, with its newest frame noted as 100; then(feed, folder) looks at it."""
         real = spring.FEED
         with tempfile.TemporaryDirectory() as d:
             spring.FEED = d
             try:
-                kept = ['key', 'state.json', 'sheet.jpg', 'f000041.jpg', 'f000041_s.jpg', 'f000100.jpg', 'f000100_s.jpg']
-                for name in kept + ['f000007.jpg', 'f000007_s.jpg', 'f000040.jpg']: open(os.path.join(d, name), 'w').write('{"i": 3, "seq": 100}')
-                feed = spring.Feed()
-                self.assertEqual(feed.seq, 100); self.assertEqual(sorted(os.listdir(d)), sorted(kept))   # the last 60 are 41 to 100
+                for name in names: open(os.path.join(d, name), 'w').write('{"i": 3, "seq": 100}')
+                return then(spring.Feed(), d)
             finally: spring.FEED = real
+    KEPT = ['key', 'state.json', 'sheet.jpg', 'f000041.jpg', 'f000041_s.jpg', 'f000100.jpg', 'f000100_s.jpg']   # the last 60 are 41 to 100
+    STALE = ['f000007.jpg', 'f000007_s.jpg', 'f000040.jpg']
+    def test_frames_left_by_an_unclean_stop_go_where_the_water_is_poured(self):
+        def then(feed, d):
+            self.assertEqual(feed.seq, 100); self.assertEqual(sorted(os.listdir(d)), sorted(self.KEPT + self.STALE))   # a --sheet run stops here
+            feed.sweep(); self.assertEqual(sorted(os.listdir(d)), sorted(self.KEPT))
+        self.feed_of(self.KEPT + self.STALE, then)
+    def test_a_frame_that_cannot_be_removed_is_no_reason_not_to_start(self):
+        def then(feed, d):
+            remove, said = os.remove, io.StringIO()
+            def locked(path):
+                if path.endswith('f000040.jpg'): raise PermissionError(13, 'Permission denied')
+                remove(path)
+            spring.os.remove = locked
+            try:
+                with contextlib.redirect_stdout(said): feed.sweep()
+            finally: spring.os.remove = remove
+            self.assertEqual(sorted(os.listdir(d)), sorted(self.KEPT + ['f000040.jpg'])); self.assertIn('f000040.jpg could not be removed', said.getvalue())
+        self.feed_of(self.KEPT + self.STALE, then)
+    def test_frame_names_past_six_digits(self):
+        def then(feed, d):
+            self.assertEqual(feed.seq, 1000003)                     # read from the newest frame on disk, though the note says 100
+            feed.sweep(); self.assertEqual(sorted(os.listdir(d)), ['f1000003.jpg', 'state.json'])
+        self.feed_of(['state.json', 'f999940.jpg', 'f999940_s.jpg', 'f1000003.jpg'], then)
     def test_words(self):
         self.assertEqual(spring.sd_prompt('vanitas [skull, soap bubble]'), 'vanitas, skull, clear glass soap bubble, ' + spring.STYLE)
 
 class Pipe:
-    """The pipe to an upscaler that answers every frame the same way (None: not at all)."""
+    """The pipe to an upscaler that answers every frame the same way (None: not at all; an exception: the pipe has broken)."""
     def __init__(self, answer): self.answer = answer
-    def send(self, job): pass
+    def send(self, job):
+        if isinstance(self.answer, Exception): raise self.answer
     def poll(self, secs): return self.answer is not None
     def recv(self): return self.answer
     def close(self): pass
 
 @unittest.skipUnless(HAVE_PIL, 'needs Pillow: these write a frame as a real JPEG')
 class TheUpscaler(unittest.TestCase):
-    def write(self, answer):
+    def write(self, answer, frames=0):
         from PIL import Image
         up = upscale.Upscaler.__new__(upscale.Upscaler)                   # no process, no model: only the hand-over
-        up.conn, up.proc, up.frames, up.took, up.start = Pipe(answer), types.SimpleNamespace(kill=lambda: None), 0, 0., lambda: None
+        up.conn, up.proc, up.frames, up.took, up.start = Pipe(answer), types.SimpleNamespace(kill=lambda: None), frames, 0., lambda: None
+        up.say = print
         said = io.StringIO()
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(said):
             big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
@@ -139,11 +165,15 @@ class TheUpscaler(unittest.TestCase):
             sizes = [Image.open(f).size for f in (big, small) if os.path.exists(f)]
         return said.getvalue(), sizes
     def test_a_failed_upscale_says_why_and_still_writes_the_frame(self):
-        for answer, why in (('error: [Errno 28] No space left on device', 'No space left on device'), (None, 'no answer in 20 s')):
+        for answer, why in (('error: [Errno 28] No space left on device', 'No space left on device'), (None, 'no answer in 20 s'),
+                            (BrokenPipeError(32, 'Broken pipe'), 'BrokenPipeError')):   # the last: an upscaler that has died
             said, sizes = self.write(answer)
             self.assertIn(why, said); self.assertEqual(sizes, [(32, 24), (16, 12)])
     def test_a_good_upscale_says_nothing(self):
         self.assertEqual(self.write('ok'), ('', []))                      # the stand-in upscaler wrote no file, and nothing was enlarged plainly
+    def test_every_500th_frame_says_the_pace(self):
+        said, sizes = self.write('ok', frames=499)
+        self.assertRegex(said, r'^upscale: \d+\.\d\ds a frame over the last 500\n$'); self.assertEqual(sizes, [])
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):

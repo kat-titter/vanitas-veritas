@@ -38,7 +38,8 @@ FEED = os.path.join(ROOT, 'spring_feed')
 PAGE = os.path.join(ROOT, 'verse', 'sync.html')
 INBOX = os.path.join(ROOT, 'source', 'mj_inbox')
 TASTE = [os.path.join(ROOT, 'source', 'moodboard', '*.webp'), os.path.join(ROOT, 'source', 'veritas', '*.png')]  # the first that has any
-SHOWN = re.compile(r'^/feed/(now\.json|f\d{6}(?:_s)?\.jpg)$')   # all a basin may fetch: never the key, never state.json
+FRAME = re.compile(r'f(\d{6,})(_s)?\.jpg')         # a frame's file name: its number (six digits, more past 999,999) and whether it is the small copy
+SHOWN = re.compile(r'^/feed/(now\.json|f\d{6,}(?:_s)?\.jpg)$')   # all a basin may fetch: never the key, never state.json
 W, H, STEPS, GUID = 640, 480, 10, 1.5                   # frame size; LCM steps of a dream; guidance
 OREF_W, OREF_S = 0.7, (0.68, 0.72)                      # a face at the sink as omni reference: how much it steers its dream, and how freely that dream redraws
 FACE_TTL, SEG_F = 6, 6                                # a face lasts while frames keep coming (one every 2 s); its walks run in shorter stretches
@@ -168,11 +169,16 @@ class Feed:
         self.lock = threading.Lock()                    # the dreaming thread changes the state while the pouring thread saves it
         try: self.state = json.load(open(os.path.join(FEED, 'state.json')))
         except Exception: self.state = {'i': 0, 'life': 7}
-        on_disk = [int(f[1:7]) for f in os.listdir(FEED) if re.fullmatch(r'f\d{6}\.jpg', f)]
+        on_disk = [int(m.group(1)) for m in map(FRAME.fullmatch, os.listdir(FEED)) if m and not m.group(2)]
         self.seq = max([self.state.get('seq', 0)] + on_disk)   # never reuse a frame name: browsers keep frames as immutable
-        for f in os.listdir(FEED):                      # frames an unclean stop left behind: publish() only ever removes the one frame that
-            m = re.fullmatch(r'f(\d{6})(?:_s)?\.jpg', f)  # has just become the 61st, so a frame whose turn was missed would stay for good
-            if m and int(m.group(1)) <= self.seq - keep: os.remove(os.path.join(FEED, f))
+    def sweep(self):
+        """Frames an unclean stop left behind go: publish() only ever removes the one frame that has just become the 61st, so a
+        frame whose turn was missed would stay for good. Called where the water is poured, so a --sheet run removes nothing."""
+        for f in os.listdir(FEED):
+            m = FRAME.fullmatch(f)
+            if not m or int(m.group(1)) > self.seq - self.keep: continue
+            try: os.remove(os.path.join(FEED, f))
+            except OSError as e: say(f'feed: {f} could not be removed ({e.__class__.__name__}); left where it is')   # never a reason not to start
     def put(self, img, words): self.publish(self.prepare(img, words))
     def prepare(self, img, words):                  # the files first: the 4K frame and its small copy
         self.seq += 1; big, small = f'f{self.seq:06d}.jpg', f'f{self.seq:06d}_s.jpg'
@@ -512,7 +518,7 @@ def open_tap(a, feed, K0, dec):
     from harmonize import harmonize
     from upscale import Upscaler
     inbox = Inbox(os.path.abspath(a.inbox) if a.inbox else INBOX, feed.state, feed.lock); os.makedirs(inbox.path, exist_ok=True)
-    feed.up = Upscaler()
+    feed.sweep(); feed.up = Upscaler(say)
     frames, ema = queue.Queue(QMAX), [2.3]            # ema: GPU seconds per frame, measured each dream
     def cadence(): return min(CAD[1], max(CAD[0], 1.05*ema[0]))
     def pour():                                     # one frame every cadence seconds, so the basin's crossfade ends as the next lands
