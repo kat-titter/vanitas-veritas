@@ -312,9 +312,16 @@ class Stopping(unittest.TestCase):
     def tearDown(self): upscale.stopping.clear()
     def test_a_new_upscaler_ended_by_the_stop_is_not_spoken_of(self):
         lines = []
-        with NoProcesses([EOFError], loads=[True]):
-            up = upscale.Upscaler(lines.append)
-        self.assertEqual((lines, up.conn), ([], None))
+        with NoProcesses([EOFError, 'Neural Engine'], loads=[True, True]):
+            up = upscale.Upscaler(lines.append); self.assertEqual((lines, up.conn), ([], None))
+            hello = upscale.Upscaler(lines.append)                        # nor of a hello that was already on its way
+        self.assertEqual(lines, []); self.assertIsNotNone(hello.conn)
+    def test_nothing_is_said_of_a_frame_answered_as_the_spring_stops(self):
+        lines = []
+        up = upscale.Upscaler.__new__(upscale.Upscaler)
+        up.conn, up.say, up.frames, up.took, up.plain = Pipe(upscale.TWICE + 'RuntimeError: refused'), lines.append, 499, 0., 3
+        up.write(types.SimpleNamespace(convert=lambda mode: types.SimpleNamespace(tobytes=lambda: b'', size=(8, 6))), 'big.jpg', 'small.jpg')
+        self.assertEqual((lines, up.frames), ([], 500))                   # asked twice, back, the pace: three lines on another day
     @unittest.skipUnless(HAVE_PIL, 'needs Pillow: the frame is written as a real JPEG')
     def test_an_upscale_cut_short_by_the_stop_is_written_plainly_and_starts_nothing(self):
         from PIL import Image

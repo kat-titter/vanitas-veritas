@@ -9,8 +9,8 @@ WEIGHTS = os.path.join(HERE, 'models', 'RealESRGAN_x4plus.pth')
 PACKAGE = os.path.join(HERE, 'models', 'RealESRGAN_x4plus_640x480.mlpackage')
 W, H = 640, 480
 TWICE = 'ok, asked twice: '      # how the upscaler's process opens its answer when the engine refused a frame once and then wrote it
-stopping = []                   # not empty once the spring is stopping. Filled before multiprocessing ends the upscaler's process, so the
-atexit.register(stopping.append, True)   # threads that then find its pipe closed say nothing: a line printed while Python shuts down can abort it
+stopping = []                   # not empty once the spring is stopping. Filled before multiprocessing ends the upscaler's process, so a
+atexit.register(stopping.append, True)   # thread that then hears from its pipe says nothing: a line printed while Python shuts down can abort it
 LOAD_S = 180                    # the longest a new upscaler may take to load its model and say hello (17 to 46 s measured on a busy Mac)
 
 def esrgan_gpu(dev):
@@ -83,13 +83,16 @@ class Upscaler:
         self.say, self.frames, self.took, self.plain = say, 0, 0., 0   # frames upscaled, the seconds the last 500 took; frames enlarged plainly since
         self.start()
         if self.loading.ident: self.loading.join()  # the first load is waited for: the water opens on an upscaled frame
+    def tell(self, line):
+        """A line for the log, unless the spring is stopping (stopping, above)."""
+        if not stopping: self.say(line)
     def start(self):
         """A new upscaler process, started and waited for on a thread of its own, so the pour that called is not held."""
         import threading
         self.conn, self.began = None, time.monotonic()   # no upscaler to hand a frame to until this one says hello
         self.loading = threading.Thread(target=self.load, daemon=True)
         try: self.loading.start()
-        except RuntimeError as e: self.say(f'upscale: no thread for the new upscaler ({e}); frames are enlarged plainly until the next try')
+        except RuntimeError as e: self.tell(f'upscale: no thread for the new upscaler ({e}); frames are enlarged plainly until the next try')
     def load(self):
         proc = how = None
         try:
@@ -97,13 +100,11 @@ class Upscaler:
             proc = ctx.Process(target=_work, args=(child,), daemon=True); proc.start()
             child.close()                           # its end is the child's alone now: if the child dies, the pipe says so at once
             if conn.poll(LOAD_S): how = conn.recv()
-        except (EOFError, OSError) as e:            # not started, or died loading
-            if stopping: return
-            self.say(f'upscale: {e.__class__.__name__} from the new upscaler')
+        except (EOFError, OSError) as e: self.tell(f'upscale: {e.__class__.__name__} from the new upscaler')   # not started, or died loading
         if how is None:
             if proc and proc.is_alive(): proc.kill()     # a late hello would be read as a frame's answer
-            return self.say('upscale: the new upscaler did not start; frames are enlarged plainly until the next one does')
-        self.proc, self.conn = proc, conn; self.say(f'upscale: Real-ESRGAN x4 on the {how}')
+            return self.tell('upscale: the new upscaler did not start; frames are enlarged plainly until the next one does')
+        self.proc, self.conn = proc, conn; self.tell(f'upscale: Real-ESRGAN x4 on the {how}')
     def waiting(self):
         """True while there is no upscaler to hand a frame to: a new one is loading, or did not start. One that did not start is
         tried again a load's deadline after it began, not at every frame: each try loads the model anew."""
@@ -123,17 +124,18 @@ class Upscaler:
             why = conn.recv() if conn.poll(20) else 'no answer in 20 s'
         except Exception as e: why = f'{e.__class__.__name__}: {e}'   # the pipe to an upscaler that has died
         if why == 'ok' or why.startswith(TWICE): return self.upscaled(why, t0)
-        if stopping: return self.enlarge(im, big, small)   # the spring ended this upscaler itself: no line, no new one
-        self.say(f'upscale: failed ({one_line(why)}); this frame enlarged plainly, a new upscaler loads beside the water')
+        if stopping: return self.enlarge(im, big, small)   # the spring ended this upscaler itself: no new one. The exit may cut the plain
+                                                           # write short; the pour publishes a frame only after this returns
+        self.tell(f'upscale: failed ({one_line(why)}); this frame enlarged plainly, a new upscaler loads beside the water')
         try: self.proc.kill(); conn.close()
         except Exception: pass
         self.start(); self.enlarge(im, big, small)  # the new one first: a plain frame that cannot be written leaves no closed pipe in use
     def upscaled(self, why, t0):
         """The count and the log lines of a frame the upscaler wrote."""
-        if why != 'ok': self.say(f'upscale: the engine refused a frame once ({one_line(why[len(TWICE):])}); asked again, it wrote it')
-        if self.plain: self.say(f'upscale: back, after {self.plain} frames enlarged plainly'); self.plain = 0
+        if why != 'ok': self.tell(f'upscale: the engine refused a frame once ({one_line(why[len(TWICE):])}); asked again, it wrote it')
+        if self.plain: self.tell(f'upscale: back, after {self.plain} frames enlarged plainly'); self.plain = 0
         self.frames += 1; self.took += time.time() - t0
-        if self.frames % 500 == 0: self.say(f'upscale: {self.took/500:.2f}s a frame over the last 500'); self.took = 0.
+        if self.frames % 500 == 0: self.tell(f'upscale: {self.took/500:.2f}s a frame over the last 500'); self.took = 0.
 
 if __name__ == '__main__':
     t0 = time.time(); build(); print(f'built {PACKAGE} in {time.time() - t0:.0f}s')
