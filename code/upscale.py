@@ -3,12 +3,14 @@
 # code/models/RealESRGAN_x4plus.pth. The spring runs it in a process of its own on the Mac's Neural Engine (Core ML), so the
 # GPU keeps dreaming; the render runs it on the GPU (esrgan_gpu).
 #   python3 code/upscale.py        build the Neural Engine copy of the model once (code/models/, outside git; ~20 s)
-import os, time
+import atexit, multiprocessing.util, os, time   # multiprocessing before the hook below is registered: at exit the last registered runs first
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEIGHTS = os.path.join(HERE, 'models', 'RealESRGAN_x4plus.pth')
 PACKAGE = os.path.join(HERE, 'models', 'RealESRGAN_x4plus_640x480.mlpackage')
 W, H = 640, 480
 TWICE = 'ok, asked twice: '      # how the upscaler's process opens its answer when the engine refused a frame once and then wrote it
+stopping = []                   # not empty once the spring is stopping. Filled before multiprocessing ends the upscaler's process, so the
+atexit.register(stopping.append, True)   # threads that then find its pipe closed say nothing: a line printed while Python shuts down can abort it
 LOAD_S = 180                    # the longest a new upscaler may take to load its model and say hello (17 to 46 s measured on a busy Mac)
 
 def esrgan_gpu(dev):
@@ -89,14 +91,15 @@ class Upscaler:
         try: self.loading.start()
         except RuntimeError as e: self.say(f'upscale: no thread for the new upscaler ({e}); frames are enlarged plainly until the next try')
     def load(self):
-        import multiprocessing as mp
         proc = how = None
         try:
-            ctx = mp.get_context('spawn'); conn, child = ctx.Pipe()
+            ctx = multiprocessing.get_context('spawn'); conn, child = ctx.Pipe()
             proc = ctx.Process(target=_work, args=(child,), daemon=True); proc.start()
             child.close()                           # its end is the child's alone now: if the child dies, the pipe says so at once
             if conn.poll(LOAD_S): how = conn.recv()
-        except (EOFError, OSError) as e: self.say(f'upscale: {e.__class__.__name__} from the new upscaler')   # not started, or died loading
+        except (EOFError, OSError) as e:            # not started, or died loading
+            if stopping: return
+            self.say(f'upscale: {e.__class__.__name__} from the new upscaler')
         if how is None:
             if proc and proc.is_alive(): proc.kill()     # a late hello would be read as a frame's answer
             return self.say('upscale: the new upscaler did not start; frames are enlarged plainly until the next one does')
@@ -120,6 +123,7 @@ class Upscaler:
             why = conn.recv() if conn.poll(20) else 'no answer in 20 s'
         except Exception as e: why = f'{e.__class__.__name__}: {e}'   # the pipe to an upscaler that has died
         if why == 'ok' or why.startswith(TWICE): return self.upscaled(why, t0)
+        if stopping: return self.enlarge(im, big, small)   # the spring ended this upscaler itself: no line, no new one
         self.say(f'upscale: failed ({one_line(why)}); this frame enlarged plainly, a new upscaler loads beside the water')
         try: self.proc.kill(); conn.close()
         except Exception: pass

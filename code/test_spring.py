@@ -6,7 +6,7 @@
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
 #                frame, and does not hold the pour while a new upscaler loads
 #   the words    every prompt once before any repeats
-import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, sys, tempfile, threading, time, types, unittest
+import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, subprocess, sys, tempfile, threading, time, types, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -296,6 +296,43 @@ class TheUpscaler(unittest.TestCase):
             up = upscale.Upscaler(lines.append); mp.pipes[0].answer = COREML
             with self.assertRaises(NotADirectoryError): up.write(__import__('PIL.Image').Image.new('RGB', (8, 6)), __file__ + '/big.jpg', 'small.jpg')
             self.assertEqual(mp.started(2), 2); self.assertIsNone(up.conn)   # not the closed pipe of the upscaler that was killed
+
+STOP = """
+import operator, signal, sys, time
+sys.path.insert(0, sys.argv[1])
+import upscale
+upscale._work = operator.methodcaller('recv')             # a new upscaler that is still loading: alive, no hello yet
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))     # as the spring's tunnel() does
+up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lambda *a: print(*a, flush=True)
+up.start(); time.sleep(0.5); print('stopping', flush=True); signal.raise_signal(signal.SIGTERM)
+"""                             # a spring that is told to stop while a new upscaler loads, as a program of its own
+
+class Stopping(unittest.TestCase):
+    def setUp(self): upscale.stopping.append(True)        # as the hook does at exit, before multiprocessing ends the upscaler's process
+    def tearDown(self): upscale.stopping.clear()
+    def test_a_new_upscaler_ended_by_the_stop_is_not_spoken_of(self):
+        lines = []
+        with NoProcesses([EOFError], loads=[True]):
+            up = upscale.Upscaler(lines.append)
+        self.assertEqual((lines, up.conn), ([], None))
+    @unittest.skipUnless(HAVE_PIL, 'needs Pillow: the frame is written as a real JPEG')
+    def test_an_upscale_cut_short_by_the_stop_is_written_plainly_and_starts_nothing(self):
+        from PIL import Image
+        lines, started = [], []
+        up = upscale.Upscaler.__new__(upscale.Upscaler)
+        up.conn, up.proc, up.plain, up.say, up.start = Pipe(EOFError()), types.SimpleNamespace(kill=lambda: started.append('kill')), 0, lines.append, lambda: started.append('start')
+        with tempfile.TemporaryDirectory() as d:
+            big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
+            up.write(Image.new('RGB', (8, 6)), big, small)
+            self.assertEqual((lines, started, sizes(big, small)), ([], [], [(32, 24), (16, 12)]))
+
+class StoppingForReal(unittest.TestCase):
+    def test_a_stop_while_a_new_upscaler_loads_ends_cleanly(self):
+        """The whole stop, with a real process: before the hook, the loader's line was printed while Python shut down and aborted
+        it (exit 134) in 9 stops of 10."""
+        for _ in range(3):
+            done = subprocess.run([sys.executable, '-c', STOP, os.path.dirname(os.path.abspath(upscale.__file__))], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual((done.returncode, done.stdout), (0, 'stopping\n'), done.stderr[-300:])
 
 class Refusals:
     """A stand-in for the Neural Engine's model: it refuses the first `n` askings, then answers with a black frame 4x the size."""
