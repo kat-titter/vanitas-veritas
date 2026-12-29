@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEIGHTS = os.path.join(HERE, 'models', 'RealESRGAN_x4plus.pth')
 PACKAGE = os.path.join(HERE, 'models', 'RealESRGAN_x4plus_640x480.mlpackage')
 W, H = 640, 480
+TWICE = 'ok, asked twice: '      # how the upscaler's process opens its answer when the engine refused a frame once and then wrote it
 LOAD_S = 180                    # the longest a new upscaler may take to load its model and say hello (17 to 46 s measured on a busy Mac)
 
 def esrgan_gpu(dev):
@@ -32,6 +33,13 @@ def build():
                     convert_to='mlprogram', compute_precision=ct.precision.FLOAT16, minimum_deployment_target=ct.target.macOS15)
     ml.save(PACKAGE)
 
+def twice(ask):
+    """ask()'s answer, and the error if it had to be asked a second time (None when the first answer came). The Neural Engine's
+    driver can lose a request's input when the engine has just woken from an idle power-off (the kernel says 'No input resource in
+    the buffer cache'); the request after it finds the engine awake. A second refusal is raised, as a first one was before."""
+    try: return ask(), None
+    except Exception as e: return ask(), e          # any refusal: the log holds Core ML's words for it, not its Python type
+
 def _work(conn):
     """The upscaler's own process: Core ML holds Python's lock while it runs, so it cannot share one with the dreaming."""
     import numpy as np
@@ -41,30 +49,33 @@ def _work(conn):
         if not os.path.exists(PACKAGE): build()
         m = ct.models.MLModel(PACKAGE, compute_units=ct.ComputeUnit.CPU_AND_NE); how = 'Neural Engine'
         def run(im):
-            y = m.predict({'x': (np.asarray(im, np.float32)/255).transpose(2, 0, 1)[None]})['y'][0]
-            return np.clip(y.transpose(1, 2, 0), 0, 1)*255
+            x = {'x': (np.asarray(im, np.float32)/255).transpose(2, 0, 1)[None]}
+            y, again = twice(lambda: m.predict(x))
+            return np.clip(y['y'][0].transpose(1, 2, 0), 0, 1)*255, again
     except Exception as e:                          # no Core ML: the GPU, slower, sharing time with the dreams
         import torch
         gpu = esrgan_gpu('mps' if torch.backends.mps.is_available() else 'cpu'); how = f'GPU ({e.__class__.__name__})'
-        def run(im): return gpu(np.asarray(im, np.float32))
+        def run(im): return gpu(np.asarray(im, np.float32)), None
     conn.send(how)
     while True:
         try: data, size, big, small = conn.recv()
         except (EOFError, OSError): return          # the spring has stopped
         try:
-            out = Image.fromarray(run(Image.frombytes('RGB', size, data)).round().astype(np.uint8))
+            y, again = run(Image.frombytes('RGB', size, data))
+            out = Image.fromarray(y.round().astype(np.uint8))
             out.save(big, quality=86); out.resize((out.width//2, out.height//2), Image.LANCZOS).save(small, quality=86)
-            conn.send('ok')
-        except Exception as e: conn.send(f'error: {e}')
+            conn.send('ok' if again is None else f'{TWICE}{again.__class__.__name__}: {again}')
+        except Exception as e: conn.send(f'error: {e.__class__.__name__}: {e}')
 
 def one_line(why):
     """A reason as one log line. Core ML's error spans several lines, then repeats itself inside UserInfo={...}: the first telling is kept."""
     return ' '.join(str(why).split()).split(' UserInfo=')[0]
 
 class Upscaler:
-    """write(im, big, small): the 4K frame and its 1280 x 960 copy for small screens. The water never waits for the upscaler: when
-    it fails, that frame is enlarged plainly and a new upscaler is started, whose model loads beside the pour; frames are enlarged
-    plainly until it says hello. One upscaler process at a time: a new one is started only once the last has been killed."""
+    """write(im, big, small): the 4K frame and its 1280 x 960 copy for small screens. The upscaler's process asks the engine twice
+    before it calls a frame failed (twice). The water never waits for the upscaler: when it fails, that frame is enlarged plainly
+    and a new upscaler is started, whose model loads beside the pour; frames are enlarged plainly until it says hello. One upscaler
+    process at a time: a new one is started only once the last has been killed."""
     def __init__(self, say=lambda *a: print(*a, flush=True)):   # say: how its lines reach the log (the spring's puts the time on each)
         self.say, self.frames, self.took, self.plain = say, 0, 0., 0   # frames upscaled, the seconds the last 500 took; frames enlarged plainly since
         self.start(); self.loading.join()           # the first load is waited for: the water opens on an upscaled frame
@@ -104,15 +115,17 @@ class Upscaler:
             conn.send((im.tobytes(), im.size, big, small))
             why = conn.recv() if conn.poll(20) else 'no answer in 20 s'
         except Exception as e: why = f'{e.__class__.__name__}: {e}'   # the pipe to an upscaler that has died
-        if why == 'ok':
-            if self.plain: self.say(f'upscale: back, after {self.plain} frames enlarged plainly'); self.plain = 0
-            self.frames += 1; self.took += time.time() - t0
-            if self.frames % 500 == 0: self.say(f'upscale: {self.took/500:.2f}s a frame over the last 500'); self.took = 0.
-            return
+        if why == 'ok' or why.startswith(TWICE): return self.upscaled(why, t0)
         self.say(f'upscale: failed ({one_line(why)}); this frame enlarged plainly, a new upscaler loads beside the water')
         try: self.proc.kill(); conn.close()
         except Exception: pass
         self.enlarge(im, big, small); self.start()
+    def upscaled(self, why, t0):
+        """The count and the log lines of a frame the upscaler wrote."""
+        if why != 'ok': self.say(f'upscale: the engine refused a frame once ({one_line(why[len(TWICE):])}); asked again, it wrote it')
+        if self.plain: self.say(f'upscale: back, after {self.plain} frames enlarged plainly'); self.plain = 0
+        self.frames += 1; self.took += time.time() - t0
+        if self.frames % 500 == 0: self.say(f'upscale: {self.took/500:.2f}s a frame over the last 500'); self.took = 0.
 
 if __name__ == '__main__':
     t0 = time.time(); build(); print(f'built {PACKAGE} in {time.time() - t0:.0f}s')

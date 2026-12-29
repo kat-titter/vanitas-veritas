@@ -20,8 +20,8 @@ torch.mps = types.SimpleNamespace(empty_cache=lambda: EVENTS.append(('gpu memory
 sys.modules['torch'] = torch
 # latent.py also imports numpy and Pillow at its top, for the VAE; the walk uses neither. Where they are not installed a stand-in
 # lets the walk be checked on the standard library alone, and the two checks that write a real JPEG are skipped.
-HAVE_PIL = importlib.util.find_spec('PIL') is not None
-if importlib.util.find_spec('numpy') is None: sys.modules['numpy'] = types.ModuleType('numpy')
+HAVE_PIL, HAVE_NUMPY = importlib.util.find_spec('PIL') is not None, importlib.util.find_spec('numpy') is not None
+if not HAVE_NUMPY: sys.modules['numpy'] = types.ModuleType('numpy')
 if not HAVE_PIL: sys.modules['PIL'] = types.ModuleType('PIL'); sys.modules['PIL'].Image = None
 import spring, upscale
 from spring import Knot
@@ -215,6 +215,10 @@ class TheUpscaler(unittest.TestCase):
                             (BrokenPipeError(32, 'Broken pipe'), 'BrokenPipeError')):   # the last: an upscaler that has died
             said, sizes = self.write(answer)
             self.assertIn(why, said); self.assertEqual(sizes, [(32, 24), (16, 12)])
+    def test_a_frame_the_engine_wrote_at_the_second_asking_is_an_upscaled_frame(self):
+        said, sizes = self.write(upscale.TWICE + COREML[len('error: '):])
+        self.assertRegex(said, r'^upscale: the engine refused a frame once \(.*Program Inference error.*\); asked again, it wrote it\n$')
+        self.assertEqual(sizes, [])                                       # not enlarged plainly, and no new upscaler: start() here writes nothing
     def test_a_good_upscale_says_nothing(self):
         self.assertEqual(self.write('ok'), ('', []))                      # the stand-in upscaler wrote no file, and nothing was enlarged plainly
     def test_every_500th_frame_says_the_pace(self):
@@ -266,6 +270,61 @@ class TheUpscaler(unittest.TestCase):
             self.assertEqual(self.pour(up, d), [(32, 24), (16, 12)]); up.loading.join(5)
             self.assertIn('BlockingIOError', lines[-2]); self.assertIn('did not start', lines[-1])
             self.assertEqual(self.pour(up, d), [(32, 24), (16, 12)])      # and the frames after it
+
+class Refusals:
+    """A stand-in for the Neural Engine's model: it refuses the first `n` askings, then answers with a black frame 4x the size."""
+    def __init__(self, n): self.n, self.asked = n, 0
+    def predict(self, d):
+        import numpy as np
+        self.asked += 1
+        if self.asked <= self.n: raise RuntimeError(COREML[len('error: '):])
+        return {'y': np.zeros((1, 3, d['x'].shape[2]*4, d['x'].shape[3]*4), np.float32)}
+
+class OneFrame:
+    """The spring's end of the pipe, as the upscaler's process sees it: one frame to write, then the spring has stopped."""
+    def __init__(self, job): self.jobs, self.sent = [job], []
+    def send(self, what): self.sent.append(what)
+    def recv(self):
+        if not self.jobs: raise EOFError
+        return self.jobs.pop()
+
+class AskingTwice(unittest.TestCase):
+    def test_a_first_answer_is_asked_for_once(self):
+        asked = []
+        self.assertEqual(upscale.twice(lambda: asked.append(1) or 'frame'), ('frame', None)); self.assertEqual(len(asked), 1)
+    def test_a_refusal_is_asked_again_once_and_a_second_refusal_is_raised(self):
+        def engine(refusals, asked):
+            def ask():
+                asked.append(1)
+                if len(asked) <= refusals: raise RuntimeError(f'refusal {len(asked)}')
+                return 'frame'
+            return ask
+        asked = []; got, why = upscale.twice(engine(1, asked))
+        self.assertEqual((got, str(why), len(asked)), ('frame', 'refusal 1', 2))
+        for refusals in (2, 3):
+            asked = []
+            with self.assertRaisesRegex(RuntimeError, 'refusal 2'): upscale.twice(engine(refusals, asked))
+            self.assertEqual(len(asked), 2)                               # never a third asking: the answer deadline is the spring's
+    @unittest.skipUnless(HAVE_PIL and HAVE_NUMPY, 'needs numpy and Pillow: the upscaler\'s process writes a real JPEG')
+    def test_the_upscalers_process_asks_the_engine_twice_before_it_calls_a_frame_failed(self):
+        for refusals, answer in ((0, r'^ok$'), (1, r'^ok, asked twice: RuntimeError: \{'), (2, r'^error: RuntimeError: \{')):
+            model = Refusals(refusals)
+            ct = types.SimpleNamespace(ComputeUnit=types.SimpleNamespace(CPU_AND_NE=0),
+                                       models=types.SimpleNamespace(MLModel=lambda package, compute_units, model=model: model))
+            real = sys.modules.get('coremltools'), upscale.build
+            sys.modules['coremltools'], upscale.build = ct, lambda: None   # no Core ML and no model file: only the process's own loop
+            try:
+                with tempfile.TemporaryDirectory() as d:
+                    big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
+                    conn = OneFrame((bytes(8*6*3), (8, 6), big, small)); upscale._work(conn)
+                    written = sizes(big, small)
+            finally:
+                upscale.build = real[1]
+                if real[0] is None: del sys.modules['coremltools']
+                else: sys.modules['coremltools'] = real[0]
+            self.assertEqual(conn.sent[0], 'Neural Engine'); self.assertRegex(conn.sent[1], answer)
+            self.assertEqual(model.asked, min(refusals + 1, 2))
+            self.assertEqual(written, [(32, 24), (16, 12)] if refusals < 2 else [])
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):
