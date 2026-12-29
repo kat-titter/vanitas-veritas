@@ -163,6 +163,13 @@ class NewPipe(Pipe):
         if self.first is EOFError: raise EOFError()
         return self.first
 
+class NoThreads:
+    """While it is in use the Mac has no thread to give: starting one raises, as Python does when the OS refuses."""
+    def __enter__(self): self.real, threading.Thread.start = threading.Thread.start, self.refuse
+    def __exit__(self, *a): threading.Thread.start = self.real
+    @staticmethod
+    def refuse(thread): raise RuntimeError("can't start new thread")
+
 class NoProcesses:
     """Stands in for multiprocessing while it is in use: no process is started, and every pipe and every kill is kept to look at.
     hellos: what each new upscaler says first, in turn; loads: whether its model loads at once (else when the test says)."""
@@ -270,6 +277,25 @@ class TheUpscaler(unittest.TestCase):
             self.assertEqual(self.pour(up, d), [(32, 24), (16, 12)]); up.loading.join(5)
             self.assertIn('BlockingIOError', lines[-2]); self.assertIn('did not start', lines[-1])
             self.assertEqual(self.pour(up, d), [(32, 24), (16, 12)])      # and the frames after it
+    def test_a_frame_is_still_written_when_no_thread_can_be_started_for_the_new_upscaler(self):
+        from PIL import Image
+        lines = []
+        with NoProcesses(['Neural Engine', 'Neural Engine'], loads=[True, True]) as mp, tempfile.TemporaryDirectory() as d:
+            up = upscale.Upscaler(lines.append); mp.pipes[0].answer = COREML
+            big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
+            with NoThreads():                                             # the pour is called here itself: no thread to run it on either
+                for _ in range(2): up.write(Image.new('RGB', (8, 6)), big, small); self.assertEqual(sizes(big, small), [(32, 24), (16, 12)])
+                self.assertIn('no thread for the new upscaler', lines[-1]); self.assertEqual(len(lines), 3)   # hello, failed, no thread: once
+                up.began -= upscale.LOAD_S + 1; up.write(Image.new('RGB', (8, 6)), big, small)   # a load's deadline on: tried again
+                self.assertEqual(len(lines), 4)
+            up.began -= upscale.LOAD_S + 1; self.pour(up, d); self.assertEqual(mp.started(2), 2)   # threads are back: a new upscaler starts
+        with NoThreads(): self.assertIsNone(upscale.Upscaler(lines.append).conn)   # at the spring's start too: plain frames, not a crash
+    def test_a_plain_frame_that_cannot_be_written_still_leaves_a_new_upscaler_loading(self):
+        lines = []
+        with NoProcesses(['Neural Engine', 'Neural Engine'], loads=[True, False]) as mp:
+            up = upscale.Upscaler(lines.append); mp.pipes[0].answer = COREML
+            with self.assertRaises(NotADirectoryError): up.write(__import__('PIL.Image').Image.new('RGB', (8, 6)), __file__ + '/big.jpg', 'small.jpg')
+            self.assertEqual(mp.started(2), 2); self.assertIsNone(up.conn)   # not the closed pipe of the upscaler that was killed
 
 class Refusals:
     """A stand-in for the Neural Engine's model: it refuses the first `n` askings, then answers with a black frame 4x the size."""
@@ -325,6 +351,26 @@ class AskingTwice(unittest.TestCase):
             self.assertEqual(conn.sent[0], 'Neural Engine'); self.assertRegex(conn.sent[1], answer)
             self.assertEqual(model.asked, min(refusals + 1, 2))
             self.assertEqual(written, [(32, 24), (16, 12)] if refusals < 2 else [])
+    @unittest.skipUnless(HAVE_PIL and HAVE_NUMPY, 'needs numpy and Pillow: the upscaler\'s process writes a real JPEG')
+    def test_the_upscalers_process_writes_a_frame_on_the_gpu_when_core_ml_is_missing(self):
+        import numpy as np
+        def no_core_ml(package, compute_units): raise OSError('no Core ML here')
+        ct = types.SimpleNamespace(ComputeUnit=types.SimpleNamespace(CPU_AND_NE=0), models=types.SimpleNamespace(MLModel=no_core_ml))
+        torch = types.SimpleNamespace(backends=types.SimpleNamespace(mps=types.SimpleNamespace(is_available=lambda: False)))
+        real = {name: sys.modules.get(name) for name in ('coremltools', 'torch')}, upscale.build, upscale.esrgan_gpu
+        sys.modules.update(coremltools=ct, torch=torch); upscale.build = lambda: None
+        upscale.esrgan_gpu = lambda dev: lambda x: np.zeros((x.shape[0]*4, x.shape[1]*4, 3), np.float32)   # the render's model, standing in
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                big, small = os.path.join(d, 'big.jpg'), os.path.join(d, 'small.jpg')
+                conn = OneFrame((bytes(8*6*3), (8, 6), big, small)); upscale._work(conn)
+                written = sizes(big, small)
+        finally:
+            upscale.build, upscale.esrgan_gpu = real[1:]
+            for name, module in real[0].items():
+                if module is None: del sys.modules[name]
+                else: sys.modules[name] = module
+        self.assertEqual((conn.sent, written), (['GPU (OSError)', 'ok'], [(32, 24), (16, 12)]))
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):

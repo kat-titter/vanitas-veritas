@@ -79,12 +79,15 @@ class Upscaler:
     process at a time: a new one is started only once the last has been killed."""
     def __init__(self, say=lambda *a: print(*a, flush=True)):   # say: how its lines reach the log (the spring's puts the time on each)
         self.say, self.frames, self.took, self.plain = say, 0, 0., 0   # frames upscaled, the seconds the last 500 took; frames enlarged plainly since
-        self.start(); self.loading.join()           # the first load is waited for: the water opens on an upscaled frame
+        self.start()
+        if self.loading.ident: self.loading.join()  # the first load is waited for: the water opens on an upscaled frame
     def start(self):
         """A new upscaler process, started and waited for on a thread of its own, so the pour that called is not held."""
         import threading
         self.conn, self.began = None, time.monotonic()   # no upscaler to hand a frame to until this one says hello
-        self.loading = threading.Thread(target=self.load, daemon=True); self.loading.start()
+        self.loading = threading.Thread(target=self.load, daemon=True)
+        try: self.loading.start()
+        except RuntimeError as e: self.say(f'upscale: no thread for the new upscaler ({e}); frames are enlarged plainly until the next try')
     def load(self):
         import multiprocessing as mp
         proc = how = None
@@ -120,7 +123,7 @@ class Upscaler:
         self.say(f'upscale: failed ({one_line(why)}); this frame enlarged plainly, a new upscaler loads beside the water')
         try: self.proc.kill(); conn.close()
         except Exception: pass
-        self.enlarge(im, big, small); self.start()
+        self.start(); self.enlarge(im, big, small)  # the new one first: a plain frame that cannot be written leaves no closed pipe in use
     def upscaled(self, why, t0):
         """The count and the log lines of a frame the upscaler wrote."""
         if why != 'ok': self.say(f'upscale: the engine refused a frame once ({one_line(why[len(TWICE):])}); asked again, it wrote it')
