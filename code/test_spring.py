@@ -300,7 +300,7 @@ class AskingTwice(unittest.TestCase):
                 return 'frame'
             return ask
         asked = []; got, why = upscale.twice(engine(1, asked))
-        self.assertEqual((got, str(why), len(asked)), ('frame', 'refusal 1', 2))
+        self.assertEqual((got, why, len(asked)), ('frame', 'RuntimeError: refusal 1', 2))   # words, not the exception: it would hold the request
         for refusals in (2, 3):
             asked = []
             with self.assertRaisesRegex(RuntimeError, 'refusal 2'): upscale.twice(engine(refusals, asked))

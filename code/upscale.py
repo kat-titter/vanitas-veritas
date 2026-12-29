@@ -34,11 +34,12 @@ def build():
     ml.save(PACKAGE)
 
 def twice(ask):
-    """ask()'s answer, and the error if it had to be asked a second time (None when the first answer came). The Neural Engine's
+    """ask()'s answer, and the first refusal in words if it had to be asked a second time (else None). The Neural Engine's
     driver can lose a request's input when the engine has just woken from an idle power-off (the kernel says 'No input resource in
     the buffer cache'); the request after it finds the engine awake. A second refusal is raised, as a first one was before."""
     try: return ask(), None
-    except Exception as e: return ask(), e          # any refusal: the log holds Core ML's words for it, not its Python type
+    except Exception as e: why = f'{e.__class__.__name__}: {e}'   # any refusal: the log holds Core ML's words for it, not its type. Kept
+    return ask(), why                                             # as words: the exception itself would keep the refused request's arrays
 
 def _work(conn):
     """The upscaler's own process: Core ML holds Python's lock while it runs, so it cannot share one with the dreaming."""
@@ -62,9 +63,9 @@ def _work(conn):
         except (EOFError, OSError): return          # the spring has stopped
         try:
             y, again = run(Image.frombytes('RGB', size, data))
-            out = Image.fromarray(y.round().astype(np.uint8))
+            out = Image.fromarray(y.round().astype(np.uint8)); del y    # 59 MB of floats, not held while waiting for the next frame
             out.save(big, quality=86); out.resize((out.width//2, out.height//2), Image.LANCZOS).save(small, quality=86)
-            conn.send('ok' if again is None else f'{TWICE}{again.__class__.__name__}: {again}')
+            conn.send('ok' if again is None else TWICE + again)
         except Exception as e: conn.send(f'error: {e.__class__.__name__}: {e}')
 
 def one_line(why):
