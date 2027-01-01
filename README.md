@@ -20,10 +20,10 @@ White is a human choice; grey is the machine. Read from [`code/spring.py`](code/
 
 ```mermaid
 flowchart TD
-  LAST["the last dream"] -->|pulled 35 to 60% toward her picture,<br/>34 to 44% re-dreamed from new words| DREAM["a new dream<br/>SD 1.5 + LCM-LoRA"]
   MJ["Midjourney"] -->|she keeps 8| MOOD["her 8 pictures"]
   INBOX["a new Midjourney picture"] -.->|joins, and is the next dream| MOOD
   MOOD -->|one, at random| DREAM
+  LAST["the last dream"] -->|pulled 35 to 60% toward her picture,<br/>34 to 44% re-dreamed from new words| DREAM["a new dream<br/>SD 1.5 + LCM-LoRA"]
   DREAM -->|becomes the last dream| LAST
   DREAM -->|the way from the last dream,<br/>bent 20 to 40% toward a third picture| WAY["3 waypoints, dreamed"]
   WAY -->|one curve through them| WALK["16 frames a dream"]
