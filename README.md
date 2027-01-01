@@ -30,7 +30,7 @@ flowchart TD
   WALK -->|palette lock| GRADE["a graded frame,<br/>640 x 480"]
   GRADE -->|Real-ESRGAN x4,<br/>Neural Engine| UP["the frame at<br/>2560 x 1920"]
   UP -->|poured every 2.5 to 3.5 s| BASIN["veritas: the frame re-forms in water<br/>bloom, bubbles, glass, drain"]
-  RES["stored dreams"] -.->|spring silent for 20 s| BASIN
+  RES["stored dreams"] -.->|spring silent 20 to 28 s| BASIN
   HAND["a visitor's hand"] --> BASIN
   classDef human fill:#F0ECE4,stroke:#F0ECE4,color:#16171a
   classDef machine fill:#16171a,stroke:#8A8378,color:#ECE7DD
@@ -50,7 +50,7 @@ The frames the spring pours read as their subject 90% of the time; over six minu
 | + soap bubbles, as it was | 33 to 55% (three recordings that differ in where the bubbles land) |
 | **bloom + half-size bubbles, as it is** | **65%** |
 
-Over the full six minutes the basin then read as its subject for 53% of the seconds, where it had read 25%. The drain became a hole a day later; the numbers have not been taken again with it. The bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/veritas/blackpaper.html#bloom).
+Over the full six minutes the basin then read as its subject for 53% of the seconds, where it had read 25%. The drain became a hole that afternoon; the numbers have not been taken again with it. The bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/veritas/blackpaper.html#bloom).
 
 ## Kept small, kept running
 
