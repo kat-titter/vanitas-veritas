@@ -5,8 +5,8 @@
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
 #                frame, and does not hold the pour while a new upscaler loads
-#   the way out  a frame is decoded by the Core ML engine when there is one, else in half precision, and in full precision
-#                again when that does not come out finite; the face adapter is loaded only with --faces
+#   the way out  a frame is decoded in half precision, and in full precision again when that does not come out finite
+#   the adapter  the face adapter is loaded only with --faces, which the sink with a camera passes and setup downloads for
 #   the words    every prompt once before any repeats
 import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, sys, tempfile, threading, time, types, unittest
 
@@ -425,26 +425,6 @@ class TheWayOut(unittest.TestCase):
         self.assertEqual((float(a.min()), float(a.max())), (191.25, 191.25))           # never a black frame into the water
         self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)', 'the whole VAE (float32)'])
         self.assertEqual(len(said), 1); self.assertIn('full precision', said[0])
-    def test_an_engine_is_asked_first(self):
-        a, asked, said = self.decoded(fast=True, engine=lambda z: T(np.full_like(z.a, 0.5)))
-        self.assertEqual((float(a.min()), float(a.max())), (191.25, 191.25))
-        self.assertEqual((asked, said), ([], []))                                       # the GPU's own decoder was not run
-    def test_an_engine_that_fails_is_not_asked_again(self):
-        calls, asked, said = [], [], []
-        def engine(z): calls.append(1); raise OSError('the engine went away')
-        V = latent.Vae(stand_in_vae(asked), 'cpu', say=said.append, fast=True, engine=engine)
-        for _ in range(2): a = V.dec_array(T(np.full((1, 3, 2, 4), self.Z, 'float32')))
-        self.assertEqual((float(a.min()), float(a.max()), len(calls)), (191.25, 191.25, 1))
-        self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)']*2)
-        self.assertEqual(len(said), 1); self.assertIn('OSError: the engine went away', said[0])
-    def test_an_engine_answer_that_is_not_finite_is_decoded_again_on_the_gpu(self):
-        calls, asked, said = [], [], []
-        def engine(z): calls.append(1); return T(np.full_like(z.a, np.nan if len(calls) == 1 else 0.5))
-        V = latent.Vae(stand_in_vae(asked), 'cpu', say=said.append, fast=True, engine=engine)
-        first, second = (V.dec_array(T(np.full((1, 3, 2, 4), self.Z, 'float32'))) for _ in range(2))
-        self.assertEqual((float(first.min()), float(second.max()), len(calls)), (191.25, 191.25, 2))   # never a black frame; the engine is kept
-        self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)'])
-        self.assertEqual(len(said), 1); self.assertIn('not come out finite', said[0])
 
 class TheFaceAdapter(unittest.TestCase):
     """The adapter that lets a face steer a dream is loaded only when the spring is started with --faces."""

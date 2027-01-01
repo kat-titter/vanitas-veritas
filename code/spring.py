@@ -524,22 +524,18 @@ def wake(faces=False):
     import torch
     from PIL import Image
     from diffusers import StableDiffusionImg2ImgPipeline, LCMScheduler
-    from latent import Vae, decoder_engine          # the VAE's way in and out
+    from latent import Vae                          # the VAE's way in and out
     dev = 'mps' if torch.backends.mps.is_available() else 'cuda' if torch.cuda.is_available() else 'cpu'
     pipe = StableDiffusionImg2ImgPipeline.from_pretrained('stable-diffusion-v1-5/stable-diffusion-v1-5', torch_dtype=torch.float32,
                                                           safety_checker=None, requires_safety_checker=False)
     pipe.scheduler = LCMScheduler.from_config(pipe.scheduler.config)
     pipe.load_lora_weights('latent-consistency/lcm-lora-sdv1-5', weight_name='pytorch_lora_weights.safetensors'); pipe.fuse_lora(); pipe.unload_lora_weights()
     OREF = face_adapter(pipe, faces)
-    engine = None
-    if dev == 'mps':                                # the way out through Core ML, converted from the VAE while it is still on the CPU
-        try: engine = decoder_engine(pipe.vae, H//8, W//8)
-        except Exception as e: say(f'decode: no Core ML decoder ({type(e).__name__}: {str(e)[:80]}); the GPU decodes')
     if dev != 'cpu': pipe.unet.to(torch.float16); pipe.text_encoder.to(torch.float16)   # half the time for a dream; the VAE's way in stays fp32
     if OREF and dev != 'cpu': pipe.image_encoder.to(torch.float16)
     pipe = pipe.to(dev)
     pipe.set_progress_bar_config(disable=True)     # no attention slicing: in fp16 on the Mac's GPU it turns a dream to NaN
-    V = Vae(pipe.vae, dev, fast=dev != 'cpu', say=say, engine=engine); dec = V.dec   # the way out: Core ML on the GPU, else fp16 (0.7 of fp32's time), else fp32 for a frame that
+    V = Vae(pipe.vae, dev, fast=dev != 'cpu', say=say); dec = V.dec   # the way out in fp16, 0.7 of the time; fp32 again for a frame that
                                                                       # is not finite (an older note: fp16 decodes went black; 0 of 96 did, 2026-12-31)
     def ip_of(im):                                  # a face's reference, as the dream's attention sees it; computed once per face
         return pipe.prepare_ip_adapter_image_embeds(im, None, dev, 1, GUID > 1)
