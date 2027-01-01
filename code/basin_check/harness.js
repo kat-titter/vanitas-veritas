@@ -29,8 +29,8 @@ function handStep(tv, canvas){                                       // the hand
   if (!HP.length || hand === 'lifted' || tv < HA) return;
   const box = document.getElementById('dry').style, bw = parseFloat(box.width), bh = parseFloat(box.height), S = bw/0.92;   // the basin's rectangle as the page's layout() set it: 0.92 basin units wide, the drain at its centre
   const ev = (type, [u, v]) => canvas.dispatchEvent(new PointerEvent(type, { clientX:parseFloat(box.left) + bw/2 + (u - 0.5)*S, clientY:parseFloat(box.top) + bh/2 - (v - 0.5)*S, pointerId:1, pointerType:'touch', isPrimary:true, bubbles:true }));
+  if (hand === 'before') { ev('pointermove', HP[0]); ev('pointerdown', HP[0]); hand = 'in'; if (tv <= HA) return; }   // always pressed at its first point, then drawn to where this step finds it
   const at = handAt((tv - HA)/(HB - HA));
-  if (hand === 'before') { const p = tv >= HB ? HP[0] : at; ev('pointermove', p); ev('pointerdown', p); hand = 'in'; if (tv < HB) return; }   // a whole touch inside one step is still pressed, then lifted below
   ev('pointermove', at); if (tv >= HB) { ev('pointerup', at); hand = 'lifted'; }
 }
 let N = num('h_n', Infinity);                                        // frames poured: from kinds.json once it loads (h_n overrides)
