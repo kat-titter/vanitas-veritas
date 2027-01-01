@@ -6,7 +6,7 @@
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
 #                frame, and does not hold the pour while a new upscaler loads
 #   the words    every prompt once before any repeats
-import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, subprocess, sys, tempfile, threading, time, types, unittest
+import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, subprocess, sys, tempfile, threading, time, types, unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -351,6 +351,25 @@ class Stopping(unittest.TestCase):
             self.assertEqual((hook.is_alive(), upscale.stopping), (True, []))   # held: the process is not yet one multiprocessing knows
             let_go.set(); hook.join(5); up.loading.join(5)
             self.assertEqual((hook.is_alive(), upscale.stopping), (False, [True]))
+    def line_being_written(self):
+        """An upscaler whose log line has begun and does not end until `let_go` is set: (the lines begun, let_go, its thread)."""
+        begun, in_say, let_go = [], threading.Event(), threading.Event()
+        def slow(line): begun.append(line); in_say.set(); let_go.wait(5)
+        up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = slow
+        t = threading.Thread(target=lambda: (up.tell('one'), up.tell('two')), daemon=True); t.start(); self.assertTrue(in_say.wait(5))
+        return begun, let_go, t
+    def test_the_stop_waits_for_a_line_that_is_being_written(self):
+        begun, let_go, t = self.line_being_written()
+        hook = threading.Thread(target=upscale.stop, daemon=True); hook.start(); hook.join(0.2)
+        held = hook.is_alive(), list(upscale.stopping); let_go.set(); hook.join(5); t.join(5)
+        self.assertEqual(held, (True, [])); self.assertEqual((hook.is_alive(), upscale.stopping), (False, [True]))
+        up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = begun.append; up.tell('after'); self.assertNotIn('after', begun)
+    def test_a_line_that_never_ends_does_not_hold_the_exit(self):
+        begun, let_go, t = self.line_being_written()
+        with unittest.mock.patch.object(upscale, 'STOP_S', 0.1):
+            hook = threading.Thread(target=upscale.stop, daemon=True); hook.start(); hook.join(3)
+        ended = not hook.is_alive(); let_go.set(); t.join(5)
+        self.assertTrue(ended, 'the exit is held'); self.assertEqual((upscale.stopping, begun), ([True], ['one']))   # marked all the same
     def test_no_thread_for_a_new_upscaler_as_the_spring_stops_is_not_spoken_of(self):
         lines = []
         up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lines.append

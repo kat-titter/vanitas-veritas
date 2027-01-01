@@ -10,15 +10,17 @@ PACKAGE = os.path.join(HERE, 'models', 'RealESRGAN_x4plus_640x480.mlpackage')
 W, H = 640, 480
 TWICE = 'ok, asked twice: '      # how the upscaler's process opens its answer when the engine refused a frame once and then wrote it
 stopping = []                   # not empty once the spring is stopping: stop() fills it
-starting = threading.Lock()     # held while a new upscaler's process is started, and by stop() as it marks the stop
+acting = threading.Lock()       # held from a look at `stopping` to the end of what it allows (a log line, a new process), and by stop() as it marks
+STOP_S = 3.5                    # the longest stop() waits for either: the tunnel is closed after it, and launchd kills the spring 5 s after asking
 LOAD_S = 180                    # the longest a new upscaler may take to load its model and say hello (17 to 46 s measured on a busy Mac)
 
 def stop():
     """Marks the stop. Run at exit, before multiprocessing ends the upscaler's process, so a thread that then hears from its pipe
-    says nothing: a line printed while Python shuts down can abort it. It waits for a process that is being started, so a new
-    upscaler is started before the mark, where multiprocessing ends it with the rest, or not at all: one started after that would
-    load its model with no spring left to use it."""
-    with starting: stopping.append(True)
+    says nothing: a line printed while Python shuts down can abort it. It waits for what a thread is in the middle of: a log line
+    is out before the mark, or not said; a new upscaler is started before it, where multiprocessing ends it with the rest, or not
+    at all (one started later would load its model with no spring left to use it)."""
+    held = acting.acquire(timeout=STOP_S); stopping.append(True)
+    if held: acting.release()
 atexit.register(stop)
 
 def esrgan_gpu(dev):
@@ -93,7 +95,8 @@ class Upscaler:
         if self.loading.ident: self.loading.join()  # the first load is waited for: the water opens on an upscaled frame
     def tell(self, line):
         """A line for the log, unless the spring is stopping (stopping, above)."""
-        if not stopping: self.say(line)
+        with acting:
+            if not stopping: self.say(line)
     def start(self):
         """A new upscaler process, started and waited for on a thread of its own, so the pour that called is not held."""
         self.conn, self.began = None, time.monotonic()   # no upscaler to hand a frame to until this one says hello
@@ -103,7 +106,7 @@ class Upscaler:
     def load(self):
         proc = how = None
         try:
-            with starting:                          # see stop(): before the stop is marked, or not at all
+            with acting:                            # see stop(): before the stop is marked, or not at all
                 if stopping: return
                 ctx = multiprocessing.get_context('spawn'); conn, child = ctx.Pipe()
                 proc = ctx.Process(target=_work, args=(child,), daemon=True); proc.start()
