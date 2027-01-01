@@ -2,8 +2,8 @@
 
 Measures how often the basin reads as its subject. It opens the real page (`verse/sync.html`, untouched) in headless
 Chrome on a virtual clock, pours a stored feed into it at the spring's cadence, keeps one capture per simulated
-second, and has CLIP name what it sees in each capture and in the frame being poured. The black paper's bloom
-section (Figures 3 and 4, table S1) and the README's table come from it.
+second, and has CLIP name what it sees in each capture and in the frame being poured. The black paper's Figure 4
+(eight captures picked by rank, CLIP's number under each), the water rows of its Figure 2 and the README's table come from it.
 
 ```bash
 python3 code/basin_check/sweep.py table
@@ -31,6 +31,7 @@ that feed the numbers cannot be reproduced; any stored walk of `code/spring.py` 
 | `run.py` | one recording in headless Chrome: `run.py <run> "<page params>" [secs] ["<h_ params>"]` |
 | `score.py` | CLIP ViT-B/32 on each capture and its frame; writes `runs/<run>/scores.json` |
 | `sweep.py` | records a list of runs one at a time, then scores them |
+| `figure.py` | the black paper's Figure 4 from one scored run: ranks the seconds, takes the middle one of each eighth, writes the web copies (`documents/assets/basin_clip_<run>_c<capture>.webp`) and the section. A still's name says which capture of which run it holds, so no later pick changes a picture the published paper is showing; stills the paper no longer names can go once it is published. A run is read up to its first black capture, and a run that set anything else on the page is refused (the figure is of the page as published). The caption's date is the `day` that `run.py` writes into `meta.json`. Checks: `test_figure.py` |
 
 It needs Chrome, and for the scorer numpy, pillow, torch and transformers (run with torch 2.8.0 and transformers
 4.57.6, the CLIP weights in the local cache, `HF_HUB_OFFLINE=1`). Captures land in `runs/`, ignored by git;
@@ -43,3 +44,7 @@ and the sweep stops before a recording once that spring has gone quiet.
 A slow spring is one parameter: `run.py slow "" 230 h_cad=4.5` pours the feed at 4.5 s a frame. In
 `runs/slow/meta.json`, each row's `bloom.on` says whether the bloom was open in that second; it should be for every
 row whose `seq` is a multiple of 16, a dream frame.
+
+A recording can go black part-way: beside a busy spring on 31 Dec 2026 the headless page lost its canvas at second 200 and
+every later capture was black while the feed kept advancing. `figure.py` reads a run up to its first black capture and says in
+the caption where that was; `score.py`'s own line for such a run still counts the black captures.
