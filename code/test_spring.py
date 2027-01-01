@@ -300,13 +300,14 @@ class TheUpscaler(unittest.TestCase):
             self.assertEqual(mp.started(2), 2); self.assertIsNone(up.conn)   # not the closed pipe of the upscaler that was killed
 
 STOP = """
-import operator, signal, sys, time
+import multiprocessing, operator, signal, sys, time
 sys.path.insert(0, sys.argv[1])
 import upscale
 upscale._work = operator.methodcaller('recv')             # a new upscaler that is still loading: alive, no hello yet
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))     # as the spring's tunnel() does
 up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lambda *a: print(*a, flush=True)
-up.start(); time.sleep(0.5); print('stopping', flush=True); signal.raise_signal(signal.SIGTERM)
+up.start(); time.sleep(0.5); assert multiprocessing.active_children(), 'no upscaler was started: this stop would show nothing'
+print('stopping', flush=True); signal.raise_signal(signal.SIGTERM)
 """                             # a spring that is told to stop while a new upscaler loads, as a program of its own
 
 def stop(): upscale.stopping.append(True)                 # as the hook does at exit, before multiprocessing ends the upscaler's process
