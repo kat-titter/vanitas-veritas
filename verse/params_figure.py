@@ -3,7 +3,7 @@
 varied together), the pick ringed in gold.   python3 verse/params_figure.py   rewrites the block between the
 <!-- fig:params --> markers in verse/blackpaper.html. Every value below names where it is recorded; nothing is drawn that
 was not tried. x = 14 + 320 px across each row's own range, the axis at y = 26 (log for the re-form rate)."""
-import math, os, re
+import math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPRING = 'https://github.com/kat-titter/vanitas-veritas/blob/6a83591/code/spring.py#L'
 SYNC = 'https://github.com/kat-titter/vanitas-veritas/blob/88de36e7c86227b6a7b82a0cbf8a371e8e47bcf3/verse/sync.html#L'
@@ -20,7 +20,7 @@ DREAM = [  # picked by eye; commits 02d88eb, 19c02d7 (26 Oct 2026), 97c164f, 568
 ]
 WATER = [  # % of seconds legible, CLIP, 200 s recordings of 14 Dec 2026 (currents_2027/PROGRESS.md, that date); 33-55 is the unchanged page, three recordings
     ('bubble size', 'as a multiple of the old size', (0, 1), None, [(0, '46', 0), (.2, '53', 0), (.5, '64', 1), (.7, '57', 0), (1, '33–55', 0)],
-     'Half size is the one setting clear of the run-to-run band on its own. The bubbles stay.', SYNC + '72', 'sync.html:72'),
+     'Half size reads best: 64, against a run-to-run band of 33 to 55. At .7 the margin over the band is 2 points. The bubbles stay.', SYNC + '72', 'sync.html:72'),
     ('the bloom opens', 'at this share of a walk', (.3, .7), None, [(.35, '75', 0), (.5, '65', 1), (.65, '47', 0)],
      'At 0.50 the water keeps 38% of each walk. Opening at 0.35 reads more and leaves the water 23%.', SYNC + '73', 'sync.html:73'),
     ('re-form rate', 'a second, log scale', (.05, 3), None, [(.05, '', 1), (.1, '23', 0), (.3, '39', 0), (1, '53', 0), (1.6, '', 1), (3, '55', 0)],
@@ -67,5 +67,6 @@ def build():
             + '\n        <span class="g">the water, by % of seconds CLIP finds legible (over each mark)</span>\n' + '\n'.join(row(*r) for r in WATER)
             + '\n        <div class="pgrids">\n' + g1 + '\n' + g2 + '\n        </div>\n      </div>')
 if __name__ == '__main__':
-    f = os.path.join(HERE, 'blackpaper.html'); s = open(f).read(); a, b = '<!-- fig:params -->\n', '\n      <!-- /fig:params -->'
-    open(f, 'w').write(s[:s.index(a) + len(a)] + build() + s[s.index(b):]); print('Figure 2 written into', f)
+    f = os.path.join(HERE, 'blackpaper.html'); a, b = '<!-- fig:params -->\n', '\n      <!-- /fig:params -->'; s = open(f).read()
+    if s.count(a) != 1 or s.count(b) != 1 or s.index(a) > s.index(b): sys.exit(f'{f}: the markers {a.strip()} and {b.strip()} are not there once each, in order; nothing written')
+    open(f + '.tmp', 'w').write(s[:s.index(a) + len(a)] + build() + s[s.index(b):]); os.replace(f + '.tmp', f); print('Figure 2 written into', f)   # built whole, then swapped in: a failure leaves the paper as it was
