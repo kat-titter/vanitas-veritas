@@ -38,8 +38,12 @@ test('the light: off, on, off', async () => {
   assert.deepEqual((await record('h_light=0.5,1,2')).light, [[0.5, false], [1, true], [2, false]]);
   assert.deepEqual((await record('h_light=1.01,1.02,1.03')).light, [[1.1, false], [1.1, true], [1.1, false]]);   // all due on one step
 });
+test('a hand and the light in one recording', async () => {
+  const r = await record('h_hand=1,2,0.05:0.16,0.95:0.84&h_light=0.5,1.5,2.5'); assert.deepEqual(r.light, [[0.5, false], [1.5, true], [2.5, false]]);
+  assert.deepEqual([r.hand[1], r.hand.at(-1), r.hand.length], [['pointerdown', 0.05, 0.16], ['pointerup', 0.95, 0.84], 13]);   // both ends just inside the basin
+});
 test('a value that cannot be read stops the run', async () => {
-  for (const bad of ['h_hand=1,2', 'h_hand=2,1,0.3:0.5', 'h_hand=1,2,0.3:0.5,0.4', 'h_hand=1,2,0.3:0.5,', 'h_hand=1,x,0.3:0.5', 'h_hand=,2,0.3:0.5', 'h_light=1,', 'h_light=off', 'h_light=1.5,0.5', 'h_light=1,1', 'h_light=1,4', 'h_hand=2,4,0.3:0.5', 'h_hand=40,46,0.3:0.5', 'h_hand=-1,1,0.3:0.5', 'h_hand=1,2,0.27:62']) {
+  for (const bad of ['h_hand=1,2', 'h_hand=2,1,0.3:0.5', 'h_hand=1,2,0.3:0.5,0.4', 'h_hand=1,2,0.3:0.5,', 'h_hand=1,x,0.3:0.5', 'h_hand=,2,0.3:0.5', 'h_light=1,', 'h_light=off', 'h_light=1.5,0.5', 'h_light=1,1', 'h_light=1,4', 'h_hand=2,4,0.3:0.5', 'h_hand=40,46,0.3:0.5', 'h_hand=-1,1,0.3:0.5', 'h_hand=1,2,0.27:62', 'h_hand=1,2,0.5:0.5,0.5:0.99', 'h_hand=1,2,0.5:0.15', 'h_hand=1,2,0.03:0.5', 'h_hand=1,2,0.97:0.5']) {
     const r = await record(bad); assert.deepEqual([r.done, r.caps], [false, 0], bad); assert.ok(r.logs[0].startsWith('stopped: cannot use ' + bad), r.logs[0]); assert.equal(r.hand.length + r.light.length, 0); }
 });
 test('a hand with no step left to lift on stops the run', async () => { const r = await record('h_hand=2.99,3,0.3:0.5', { fps:29.8 }); assert.deepEqual([r.done, r.caps, r.hand.length], [false, 0, 0]); });
