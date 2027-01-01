@@ -164,8 +164,10 @@ class NewPipe(Pipe):
         return self.first
 
 class NoThreads:
-    """While it is in use the Mac has no thread to give: starting one raises, as Python does when the OS refuses."""
-    def __enter__(self): self.real, threading.Thread.start = threading.Thread.start, self.refuse
+    """While it is in use the Mac has no thread to give: starting one raises, as Python does when the OS refuses (first: what
+    happens just before it does)."""
+    def __init__(self, first=lambda: None): self.first = first
+    def __enter__(self): self.real, threading.Thread.start = threading.Thread.start, lambda thread: (self.first(), self.refuse(thread))
     def __exit__(self, *a): threading.Thread.start = self.real
     @staticmethod
     def refuse(thread): raise RuntimeError("can't start new thread")
@@ -307,17 +309,55 @@ up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lambda *a: print(*a, f
 up.start(); time.sleep(0.5); print('stopping', flush=True); signal.raise_signal(signal.SIGTERM)
 """                             # a spring that is told to stop while a new upscaler loads, as a program of its own
 
+def stop(): upscale.stopping.append(True)                 # as the hook does at exit, before multiprocessing ends the upscaler's process
+
+class Frame:
+    """A frame, without Pillow."""
+    size = (8, 6)
+    def convert(self, mode): return self
+    def tobytes(self): return bytes(8*6*3)
+
 class Stopping(unittest.TestCase):
-    def setUp(self): upscale.stopping.append(True)        # as the hook does at exit, before multiprocessing ends the upscaler's process
     def tearDown(self): upscale.stopping.clear()
-    def test_a_new_upscaler_ended_by_the_stop_is_not_spoken_of(self):
+    def test_a_new_upscaler_that_is_loading_at_the_stop_is_not_spoken_of(self):
+        for hello in (EOFError, 'Neural Engine'):                         # ended by the stop; or its hello was already on its way
+            lines = []
+            with NoProcesses([hello], loads=[False]) as mp:
+                up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lines.append
+                up.start(); self.assertEqual(mp.started(1), 1)
+                stop(); mp.pipes[0].loaded.set(); up.loading.join(5); self.assertEqual(lines, [])
+            upscale.stopping.clear()
+    def test_a_stop_during_a_failed_upscale_starts_no_new_upscaler(self):
         lines = []
-        with NoProcesses([EOFError, 'Neural Engine'], loads=[True, True]):
-            up = upscale.Upscaler(lines.append); self.assertEqual((lines, up.conn), ([], None))
-            hello = upscale.Upscaler(lines.append)                        # nor of a hello that was already on its way
-        self.assertEqual(lines, []); self.assertIsNotNone(hello.conn)
+        with NoProcesses(['Neural Engine', 'Neural Engine'], loads=[True, True]) as mp:
+            up = upscale.Upscaler(lines.append); up.enlarge = lambda *a: None
+            mp.pipes[0].answer, mp.pipes[0].close = 'error: refused', stop   # the stop begins once write() has found the spring running
+            up.write(Frame(), 'big.jpg', 'small.jpg'); up.loading.join(5)
+            self.assertEqual((len(mp.pipes), up.conn, len(lines)), (1, None, 2))   # the lines: the first hello, the failure
+            up.began -= upscale.LOAD_S + 1; up.write(Frame(), 'big.jpg', 'small.jpg'); up.loading.join(5)   # nor a load's deadline later
+            self.assertEqual((len(mp.pipes), up.conn, len(lines)), (1, None, 2))
+    def test_the_stop_waits_for_a_process_that_is_being_started(self):
+        """So multiprocessing, which ends the spring's processes after the stop is marked, has every one that was started: a process
+        started after that would be left running, loading a model, with no spring."""
+        in_start, let_go = threading.Event(), threading.Event()
+        with NoProcesses(['Neural Engine'], loads=[True]) as mp:
+            process = mp.Process
+            def slow_to_start(**kw):
+                proc = process(**kw); proc.start = lambda: (in_start.set(), let_go.wait(5)); return proc
+            mp.Process = slow_to_start
+            up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lambda *a: None
+            up.start(); self.assertTrue(in_start.wait(5))
+            hook = threading.Thread(target=upscale.stop, daemon=True); hook.start(); hook.join(0.2)
+            self.assertEqual((hook.is_alive(), upscale.stopping), (True, []))   # held: the process is not yet one multiprocessing knows
+            let_go.set(); hook.join(5); up.loading.join(5)
+            self.assertEqual((hook.is_alive(), upscale.stopping), (False, [True]))
+    def test_no_thread_for_a_new_upscaler_as_the_spring_stops_is_not_spoken_of(self):
+        lines = []
+        up = upscale.Upscaler.__new__(upscale.Upscaler); up.say = lines.append
+        with NoThreads(first=stop): up.start()                            # Python refuses a new thread once it is shutting down
+        self.assertEqual((lines, up.conn), ([], None))
     def test_nothing_is_said_of_a_frame_answered_as_the_spring_stops(self):
-        lines = []
+        lines = []; stop()
         up = upscale.Upscaler.__new__(upscale.Upscaler)
         up.conn, up.say, up.frames, up.took, up.plain = Pipe(upscale.TWICE + 'RuntimeError: refused'), lines.append, 499, 0., 3
         up.write(types.SimpleNamespace(convert=lambda mode: types.SimpleNamespace(tobytes=lambda: b'', size=(8, 6))), 'big.jpg', 'small.jpg')
@@ -325,7 +365,7 @@ class Stopping(unittest.TestCase):
     @unittest.skipUnless(HAVE_PIL, 'needs Pillow: the frame is written as a real JPEG')
     def test_an_upscale_cut_short_by_the_stop_is_written_plainly_and_starts_nothing(self):
         from PIL import Image
-        lines, started = [], []
+        lines, started = [], []; stop()
         up = upscale.Upscaler.__new__(upscale.Upscaler)
         up.conn, up.proc, up.plain, up.say, up.start = Pipe(EOFError()), types.SimpleNamespace(kill=lambda: started.append('kill')), 0, lines.append, lambda: started.append('start')
         with tempfile.TemporaryDirectory() as d:

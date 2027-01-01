@@ -3,15 +3,23 @@
 # code/models/RealESRGAN_x4plus.pth. The spring runs it in a process of its own on the Mac's Neural Engine (Core ML), so the
 # GPU keeps dreaming; the render runs it on the GPU (esrgan_gpu).
 #   python3 code/upscale.py        build the Neural Engine copy of the model once (code/models/, outside git; ~20 s)
-import atexit, multiprocessing.util, os, time   # multiprocessing before the hook below is registered: at exit the last registered runs first
+import atexit, multiprocessing.util, os, threading, time   # multiprocessing before stop() is registered: at exit the last registered runs first
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEIGHTS = os.path.join(HERE, 'models', 'RealESRGAN_x4plus.pth')
 PACKAGE = os.path.join(HERE, 'models', 'RealESRGAN_x4plus_640x480.mlpackage')
 W, H = 640, 480
 TWICE = 'ok, asked twice: '      # how the upscaler's process opens its answer when the engine refused a frame once and then wrote it
-stopping = []                   # not empty once the spring is stopping. Filled before multiprocessing ends the upscaler's process, so a
-atexit.register(stopping.append, True)   # thread that then hears from its pipe says nothing: a line printed while Python shuts down can abort it
+stopping = []                   # not empty once the spring is stopping: stop() fills it
+starting = threading.Lock()     # held while a new upscaler's process is started, and by stop() as it marks the stop
 LOAD_S = 180                    # the longest a new upscaler may take to load its model and say hello (17 to 46 s measured on a busy Mac)
+
+def stop():
+    """Marks the stop. Run at exit, before multiprocessing ends the upscaler's process, so a thread that then hears from its pipe
+    says nothing: a line printed while Python shuts down can abort it. It waits for a process that is being started, so a new
+    upscaler is started before the mark, where multiprocessing ends it with the rest, or not at all: one started after that would
+    load its model with no spring left to use it."""
+    with starting: stopping.append(True)
+atexit.register(stop)
 
 def esrgan_gpu(dev):
     """The model on the GPU in fp16: HxWx3 float 0..255 in, 4x the size out (the render's own path)."""
@@ -88,7 +96,6 @@ class Upscaler:
         if not stopping: self.say(line)
     def start(self):
         """A new upscaler process, started and waited for on a thread of its own, so the pour that called is not held."""
-        import threading
         self.conn, self.began = None, time.monotonic()   # no upscaler to hand a frame to until this one says hello
         self.loading = threading.Thread(target=self.load, daemon=True)
         try: self.loading.start()
@@ -96,8 +103,10 @@ class Upscaler:
     def load(self):
         proc = how = None
         try:
-            ctx = multiprocessing.get_context('spawn'); conn, child = ctx.Pipe()
-            proc = ctx.Process(target=_work, args=(child,), daemon=True); proc.start()
+            with starting:                          # see stop(): before the stop is marked, or not at all
+                if stopping: return
+                ctx = multiprocessing.get_context('spawn'); conn, child = ctx.Pipe()
+                proc = ctx.Process(target=_work, args=(child,), daemon=True); proc.start()
             child.close()                           # its end is the child's alone now: if the child dies, the pipe says so at once
             if conn.poll(LOAD_S): how = conn.recv()
         except (EOFError, OSError) as e: self.tell(f'upscale: {e.__class__.__name__} from the new upscaler')   # not started, or died loading
