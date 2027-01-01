@@ -13,13 +13,13 @@
 (() => {
 const q = new URLSearchParams(location.search), RUN = q.get('h_run'); if (!RUN) return;
 const num = (k, d) => q.has(k) ? +q.get(k) : d;
-const SECS = num('h_secs', 60), FPS = num('h_fps', 60), CAP = num('h_cap', 1), CAD = num('h_cad', 3), FROM = num('h_from', 0), META = num('h_meta', 0), CW = num('h_w', 800);
+const SECS = num('h_secs', 60), FPS = num('h_fps', 60), CAP = num('h_cap', 1), CAD = num('h_cad', 3), FROM = num('h_from', 0), META = num('h_meta', 0), CW = num('h_w', 800), STEPS = Math.round(SECS*FPS) + 1;
 const nums = (t, sep) => t.split(sep).map((x) => x.trim() === '' ? NaN : +x), stepOf = (t) => Math.max(1, Math.ceil(t*FPS - 1e-6));   // the step a second falls on: the first one at or after it
 const rise = (ts) => ts.every((t, i) => Number.isFinite(t) && t >= 0 && t <= SECS && (!i || t > ts[i - 1])), BAD = [];   // BAD: what cannot be read, or falls outside the recording, stops the run before its first capture
 const LIGHT = q.has('h_light') ? nums(q.get('h_light'), ',') : []; if (!rise(LIGHT)) BAD.push('h_light=' + q.get('h_light')); let lightAt = 0;   // h_light=a,b,c,...: off at a seconds, on at b, off at c, and so on
 const HAND = q.has('h_hand') ? q.get('h_hand').split(',') : [], HT = nums(HAND.slice(0, 2).join(), ','), HP = HAND.slice(2).map((p) => nums(p, ':'));
-if (q.has('h_hand') && !(HT.length === 2 && rise(HT) && HP.length && HP.every((p) => p.length === 2 && p.every(Number.isFinite)))) BAD.push('h_hand=' + q.get('h_hand'));
 const DOWN = stepOf(HT[0]), UP = Math.max(DOWN + 1, stepOf(HT[1]));   // the steps the hand is pressed and lifted on: always at least one frame in the water
+if (q.has('h_hand') && !(HT.length === 2 && rise(HT) && HP.length && HP.every((p) => p.length === 2 && p.every((x) => x >= 0 && x <= 1)) && UP <= STEPS)) BAD.push('h_hand=' + q.get('h_hand'));
 const ALONG = [0]; for (let i = 1; i < HP.length; i++) ALONG.push(ALONG[i - 1] + Math.hypot(HP[i][0] - HP[i - 1][0], HP[i][1] - HP[i - 1][1]));   // the distance drawn by each point: an even pace is even in distance, not in points
 function handAt(f){                                                  // where the hand is a fraction f of the way along its path
   const d = Math.min(1, Math.max(0, f))*ALONG[ALONG.length - 1]; let i = 1; while (i < HP.length - 1 && ALONG[i] < d) i++;
@@ -73,10 +73,10 @@ async function drive(){
   catch (e) { post(`/log?run=${RUN}`, 'stopped: no kinds.json, so no prompts and no bloom timing; nothing recorded: ' + e); return; }
   if (!q.has('h_n')) N = KINDS.length;
   await new Promise((r) => realST(r, 400));
-  const canvas = document.getElementById('c'), cap = document.createElement('canvas'), dt = 1000/FPS, total = Math.round(SECS*FPS), rows = [], w0 = new RealDate();
+  const canvas = document.getElementById('c'), cap = document.createElement('canvas'), dt = 1000/FPS, rows = [], w0 = new RealDate();
   cap.width = CW; cap.height = Math.round(CW*innerHeight/innerWidth); const cx = cap.getContext('2d');
   let nextCap = num('h_cap0', 0), n = 0;
-  for (let i = 0; i <= total; i++) {
+  for (let i = 0; i < STEPS; i++) {
     T += dt;
     for (;;) { timers.sort((a, b) => a.at - b.at); if (!timers.length || timers[0].at > T) break;
       const t = timers.shift(); if (t.every) { t.at += t.every; timers.push(t); } try { t.f(...t.a); } catch (e) { post(`/log?run=${RUN}`, 'timer: ' + e); } }
