@@ -33,7 +33,7 @@ def decoder_engine(vae, h, w, package=None):
         with torch.no_grad(): tr = torch.jit.trace(Out().eval().requires_grad_(False), torch.randn(1, 4, h, w))
         ml = ct.convert(tr, inputs=[ct.TensorType(name='z', shape=(1, 4, h, w))], outputs=[ct.TensorType(name='x')],
                         convert_to='mlprogram', compute_precision=ct.precision.FLOAT16, minimum_deployment_target=ct.target.macOS15)
-        os.makedirs(os.path.dirname(package), exist_ok=True); new = package[:-len('.mlpackage')] + '.new.mlpackage'
+        os.makedirs(os.path.dirname(os.path.abspath(package)), exist_ok=True); new = package[:-len('.mlpackage')] + '.new.mlpackage'
         ml.save(new); os.replace(new, package)      # a conversion that was cut short leaves no package to load
     m = ct.models.MLModel(package, compute_units=ct.ComputeUnit.CPU_AND_GPU)
     return lambda z: torch.from_numpy(m.predict({'z': z.detach().float().cpu().numpy()})['x'].astype(np.float32))

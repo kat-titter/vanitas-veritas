@@ -459,6 +459,14 @@ class TheFaceAdapter(unittest.TestCase):
     def test_loaded_with_faces(self):
         loads = []
         self.assertIs(spring.face_adapter(self.pipe(loads), True), True); self.assertEqual(loads, ['ip-adapter-plus-face_sd15.safetensors'])
+    def test_the_sink_with_a_camera_starts_its_spring_with_faces_and_setup_fetches_the_adapter(self):
+        sink, setup = (open(os.path.join(HERE, f)).read() for f in ('sink.sh', 'setup_sink.sh'))
+        install, alone = sink[sink.index('  install)'):sink.index('  spring)')], sink[sink.index('  spring)'):sink.index('  status)')]
+        self.assertIn('&camera&', install)                                              # the screen's page sends the camera's frame
+        self.assertRegex(install, r'(?m)^\s*spring_agent -dims --faces\b')
+        self.assertRegex(alone, r'(?m)^\s*spring_agent -i;')                              # the public water alone: no adapter held
+        online = [l for l in setup.splitlines() if 'HF_HUB_OFFLINE=0' in l and 'code/spring.py' in l]
+        self.assertEqual(len(online), 1); self.assertIn(' --faces ', online[0])         # the one run that may download
     def test_one_that_does_not_load_says_so_and_the_face_is_blended(self):
         loads, out = [], io.StringIO()
         with contextlib.redirect_stdout(out): got = spring.face_adapter(self.pipe(loads, broken=True), True)

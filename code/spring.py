@@ -26,7 +26,8 @@
 #                                               cloudflared alone is started again and the new address written; the dream goes on
 #   --log FILE                                  write all of this to FILE, kept under about 4 MB (FILE.1 holds the part before)
 #   --lan                                       let the sink on the same network drink (binds 0.0.0.0)
-#   --faces                                     load the face adapter, for a sink with a camera (it doubles the GPU memory held)
+#   --faces                                     load the face adapter, for a sink with a camera (it doubles the GPU memory held);
+#                                               sink.sh install starts the spring with it, sink.sh spring without
 #   --inbox DIR                                 take Midjourney images from DIR instead of source/mj_inbox/
 # Unused since 8 Dec 2026: the sink as built has no camera, and veritas runs with ?sink&key=<spring_feed/key>. With ?camera added, a camera sends a frame every 2 s; when it holds a face,
 # that face is the omni reference for the dreams (IP-Adapter, the open-model way to do Midjourney's --oref): the walk cuts to a dream of them
