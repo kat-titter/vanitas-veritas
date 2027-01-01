@@ -27,7 +27,7 @@ that feed the numbers cannot be reproduced; any stored walk of `code/spring.py` 
 | file | job |
 |---|---|
 | `serve.py` | serves the page with `harness.js` injected, the feed, and takes the captures back |
-| `harness.js` | the virtual clock, the seeded random, the stored feed as `now.json`, one capture a second |
+| `harness.js` | the virtual clock, the seeded random, the stored feed as `now.json`, one capture a second; on request the light's switch and a hand |
 | `run.py` | one recording in headless Chrome: `run.py <run> "<page params>" [secs] ["<h_ params>"]` |
 | `score.py` | CLIP ViT-B/32 on each capture and its frame; writes `runs/<run>/scores.json` |
 | `sweep.py` | records a list of runs one at a time, then scores them |
@@ -40,6 +40,11 @@ It needs Chrome, and for the scorer numpy, pillow, torch and transformers (run w
 Beside a live spring on the same machine, each recording slowed the spring from about 4 to 8 to 10 s a frame while
 it ran, and scoring takes about 1.5 GB. Stop the spring first, or set `BASIN_SPRING` to its `spring_feed/now.json`
 and the sweep stops before a recording once that spring has gone quiet.
+
+A recording can act on the basin. `h_light=20,28,60` switches the light off at 20 s, on at 28 s and off again at
+60 s. `h_hand=40,46,0.27:0.62,0.34:0.47` presses a hand into the water at 40 s, draws it through the points at an
+even pace and lifts it at 46 s (basin units: `0.5:0.5` is the drain, u to the right, v up). The page is sent the
+pointer events a finger sends, so the hand does what a visitor's does.
 
 A slow spring is one parameter: `run.py slow "" 230 h_cad=4.5` pours the feed at 4.5 s a frame. In
 `runs/slow/meta.json`, each row's `bloom.on` says whether the bloom was open in that second; it should be for every

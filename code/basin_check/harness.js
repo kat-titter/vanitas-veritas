@@ -5,13 +5,25 @@
 //   h_cad   seconds between feed frames (3, the spring's)             h_n     frames poured (default: every frame kinds.json lists)
 //   h_from  first feed frame                                          h_meta  1: now.json carries kind (dream / waypoint / glide)
 //   h_seed  seed of the page's Math.random (1802; the bubbles land elsewhere with another)       h_w  capture width in px (800)
-//   h_light a,b: the light switched off at a seconds and on at b      h_cap0  second of the first capture (0)
+//   h_light a,b,c,...: the light switched off at a seconds, on at b, off at c, ...      h_cap0  second of the first capture (0)
+//   h_hand  a,b,u:v,u:v,...: a hand pressed into the water at a seconds and lifted at b, drawn through the points between at an even pace
+//           (basin units: 0.5:0.5 is the drain, u to the right, v up). The page gets the pointer events a real hand sends.
 // Without kinds.json the page has no prompts and so no bloom timing: the run stops there, loudly, with no meta.json.
 (() => {
 const q = new URLSearchParams(location.search), RUN = q.get('h_run'); if (!RUN) return;
 const num = (k, d) => q.has(k) ? +q.get(k) : d;
 const SECS = num('h_secs', 60), FPS = num('h_fps', 60), CAP = num('h_cap', 1), CAD = num('h_cad', 3), FROM = num('h_from', 0), META = num('h_meta', 0), CW = num('h_w', 800);
-const LIGHT = q.has('h_light') ? q.get('h_light').split(',').map(Number) : [], lightDone = [0, 0];   // h_light=a,b: the light switched off at a seconds and on again at b
+const LIGHT = q.has('h_light') ? q.get('h_light').split(',').map(Number) : []; let lightAt = 0;   // h_light=a,b,c,...: the light switched off at a seconds, on again at b, off at c, and so on
+const HAND = q.has('h_hand') ? q.get('h_hand').split(',') : [], HA = +HAND[0], HB = +HAND[1], HP = HAND.slice(2).map((p) => p.split(':').map(Number)); let handIn = false;
+function handStep(tv, canvas){                                       // the hand, one step: the pointer events of a press, a drag and a lift, on the page's own canvas
+  if (HP.length < 1 || !(tv >= HA) || (!handIn && tv >= HB)) return;
+  const box = document.getElementById('dry').style, bw = parseFloat(box.width), bh = parseFloat(box.height);   // the basin's rectangle as the page's layout() set it: 0.92 basin units wide, the drain at its centre
+  const S = bw/0.92, x = Math.min(1, (tv - HA)/Math.max(1e-6, HB - HA))*(HP.length - 1), i = Math.min(HP.length - 2, Math.floor(x)), f = x - i;
+  const [u, v] = HP.length < 2 ? HP[0] : [HP[i][0] + (HP[i + 1][0] - HP[i][0])*f, HP[i][1] + (HP[i + 1][1] - HP[i][1])*f];
+  const ev = (type) => canvas.dispatchEvent(new PointerEvent(type, { clientX:parseFloat(box.left) + bw/2 + (u - 0.5)*S, clientY:parseFloat(box.top) + bh/2 - (v - 0.5)*S, pointerId:1, pointerType:'touch', isPrimary:true, bubbles:true }));
+  if (tv >= HB) { ev('pointerup'); handIn = false; return; }
+  ev('pointermove'); if (!handIn) { ev('pointerdown'); handIn = true; }
+}
 let N = num('h_n', Infinity);                                        // frames poured: from kinds.json once it loads (h_n overrides)
 const realST = window.setTimeout.bind(window), realFetch = window.fetch.bind(window);
 const T0 = 100000; let T = T0;                                  // virtual milliseconds
@@ -60,7 +72,8 @@ async function drive(){
       const t = timers.shift(); if (t.every) { t.at += t.every; timers.push(t); } try { t.f(...t.a); } catch (e) { post(`/log?run=${RUN}`, 'timer: ' + e); } }
     for (let k = 0; k < 12; k++) await null;                      // the page's own promise chains (the poll)
     while (pending.size) await Promise.all([...pending]);         // a frame lands in the step it was asked for
-    if (LIGHT.length && window.__basin) { const tv0 = (T - T0)/1000; if (!lightDone[0] && tv0 >= LIGHT[0]) { lightDone[0] = 1; window.__basin.light(false); } if (!lightDone[1] && tv0 >= LIGHT[1]) { lightDone[1] = 1; window.__basin.light(true); } }
+    if (window.__basin) while (lightAt < LIGHT.length && (T - T0)/1000 >= LIGHT[lightAt]) window.__basin.light(lightAt++ % 2 === 1);
+    handStep((T - T0)/1000, canvas);
     const f = raf; raf = null; if (f) f(T);
     const tv = (T - T0)/1000;
     if (tv >= nextCap) { nextCap += 1/CAP;
