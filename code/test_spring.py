@@ -5,6 +5,7 @@
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
 #                frame, and does not hold the pour while a new upscaler loads
+#   the way out  a frame is decoded in half precision, and in full precision again when that does not come out finite
 #   the words    every prompt once before any repeats
 import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, sys, tempfile, threading, time, types, unittest
 
@@ -23,9 +24,10 @@ sys.modules['torch'] = torch
 HAVE_PIL, HAVE_NUMPY = importlib.util.find_spec('PIL') is not None, importlib.util.find_spec('numpy') is not None
 if not HAVE_NUMPY: sys.modules['numpy'] = types.ModuleType('numpy')
 if not HAVE_PIL: sys.modules['PIL'] = types.ModuleType('PIL'); sys.modules['PIL'].Image = None
-import spring, upscale
+import latent, spring, upscale
 from spring import Knot
 
+np = latent.np                  # numpy, or its stand-in where it is not installed (the checks that need it are skipped)
 WALK = 'b206f6fab807'           # the pinned walk: change it only when a change to flow() is meant to change what is poured or logged
 
 class Done(BaseException): pass  # the stand-in keyframe ends a run with this; flow() lets it through (it catches Exception only)
@@ -371,6 +373,57 @@ class AskingTwice(unittest.TestCase):
                 if module is None: del sys.modules[name]
                 else: sys.modules[name] = module
         self.assertEqual((conn.sent, written), (['GPU (OSError)', 'ok'], [(32, 24), (16, 12)]))
+
+class T:
+    """A stand-in tensor over a numpy array: only what latent.Vae asks of one."""
+    def __init__(self, a): self.a = a
+    def half(self): return T(self.a.astype('float16'))
+    def float(self): return T(self.a.astype('float32'))
+    def isfinite(self): return T(np.isfinite(self.a))
+    def all(self): return self.a.all()
+    def clamp(self, lo, hi): return T(self.a.clip(lo, hi))
+    def permute(self, *axes): return T(self.a.transpose(axes))
+    def cpu(self): return self
+    def numpy(self): return self.a
+    def __add__(self, k): return T(self.a + k)
+    def __truediv__(self, k): return T(self.a/k)
+    def __getitem__(self, i): return T(self.a[i])
+
+class Part:
+    """A stand-in for a piece of the decoder: it hands on what it is given and notes how it was asked, and a broken one answers
+    NaN once it runs in half precision."""
+    def __init__(self, name, asked, broken=False): self.name, self.asked, self.broken = name, asked, broken
+    def __deepcopy__(self, memo): return Part(self.name, self.asked, self.broken)   # the note of what was asked is shared with its copy
+    def half(self): self.name += ' in half'; return self
+    def __call__(self, x):
+        self.asked.append(f'{self.name} ({x.a.dtype})')
+        return T(np.full_like(x.a, np.nan)) if self.broken and 'half' in self.name else x
+
+def stand_in_vae(asked, broken=False):
+    def decode(x): asked.append(f'the whole VAE ({x.a.dtype})'); return types.SimpleNamespace(sample=x)
+    return types.SimpleNamespace(config=types.SimpleNamespace(scaling_factor=0.5), decode=decode,
+                                 post_quant_conv=Part('way in', asked), decoder=Part('decoder', asked, broken))
+
+@unittest.skipUnless(HAVE_NUMPY, 'needs numpy: a decoded frame is an array')
+class TheWayOut(unittest.TestCase):
+    Z = 0.25                                            # a latent of 0.25 everywhere: 0.5 out of the decoder, level 191.25
+    def decoded(self, **how):
+        asked, said = [], []
+        V = latent.Vae(stand_in_vae(asked, how.pop('broken', False)), 'cpu', say=said.append, **how)
+        return V.dec_array(T(np.full((1, 3, 2, 4), self.Z, 'float32'))), asked, said
+    def test_full_precision_unless_asked(self):
+        a, asked, said = self.decoded()
+        self.assertEqual((a.shape, float(a.min()), float(a.max())), ((2, 4, 3), 191.25, 191.25))
+        self.assertEqual((asked, said), (['the whole VAE (float32)'], []))
+    def test_fast_is_half_precision_and_the_same_picture(self):
+        a, asked, said = self.decoded(fast=True)
+        self.assertEqual((float(a.min()), float(a.max()), str(a.dtype)), (191.25, 191.25, 'float32'))
+        self.assertEqual((asked, said), (['way in in half (float16)', 'decoder in half (float16)'], []))
+    def test_a_frame_that_is_not_finite_is_decoded_again_in_full(self):
+        a, asked, said = self.decoded(fast=True, broken=True)
+        self.assertEqual((float(a.min()), float(a.max())), (191.25, 191.25))           # never a black frame into the water
+        self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)', 'the whole VAE (float32)'])
+        self.assertEqual(len(said), 1); self.assertIn('full precision', said[0])
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):

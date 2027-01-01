@@ -523,11 +523,12 @@ def wake():
     try:                                            # a face at the sink steers its dream the way Midjourney's --oref does (IP-Adapter, face model)
         pipe.load_ip_adapter('h94/IP-Adapter', subfolder='models', weight_name='ip-adapter-plus-face_sd15.safetensors'); OREF = True
     except Exception as e: OREF = False; say(f'omni reference off ({str(e)[:80]}); a face is blended in instead')
-    if dev != 'cpu': pipe.unet.to(torch.float16); pipe.text_encoder.to(torch.float16)   # half the time for a dream; the VAE stays fp32 (fp16 decodes go black)
+    if dev != 'cpu': pipe.unet.to(torch.float16); pipe.text_encoder.to(torch.float16)   # half the time for a dream; the VAE's way in stays fp32
     if OREF and dev != 'cpu': pipe.image_encoder.to(torch.float16)
     pipe = pipe.to(dev)
     pipe.set_progress_bar_config(disable=True)     # no attention slicing: in fp16 on the Mac's GPU it turns a dream to NaN
-    V = Vae(pipe.vae, dev); dec = V.dec
+    V = Vae(pipe.vae, dev, fast=dev != 'cpu', say=say); dec = V.dec   # the way out in fp16, 0.7 of the time; fp32 again for a frame that
+                                                                      # is not finite (an older note: fp16 decodes went black; 0 of 96 did, 2026-12-31)
     def ip_of(im):                                  # a face's reference, as the dream's attention sees it; computed once per face
         return pipe.prepare_ip_adapter_image_embeds(im, None, dev, 1, GUID > 1)
     NOIP = ip_of(Image.new('RGB', (224, 224), (128, 128, 128))) if OREF else None   # no face: the adapter is there, weighted 0
