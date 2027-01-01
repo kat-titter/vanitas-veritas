@@ -44,9 +44,9 @@ and the sweep stops before a recording once that spring has gone quiet.
 A recording can act on the basin. `h_light=20,28,60` switches the light off at 20 s, on at 28 s and off again at
 60 s. `h_hand=40,46,0.27:0.62,0.34:0.47` presses a hand into the water at 40 s, draws it through the points at an
 even pace and lifts it at 46 s (basin units: `0.5:0.5` is the drain, u to the right, v up). The page is sent the
-pointer events a finger sends, so the hand does what a visitor's does. A value that cannot be read stops the run
-before its first capture, and `run.py` prints which. `node --test code/basin_check/harness.test.mjs` checks both
-without a browser or a feed.
+pointer events a finger sends, so the hand does what a visitor's does. Times go up and stay inside the recording;
+a value that breaks this or cannot be read stops the run before its first capture, and `run.py` prints which.
+`node --test code/basin_check/harness.test.mjs` checks all of this without a browser or a feed.
 
 A slow spring is one parameter: `run.py slow "" 230 h_cad=4.5` pours the feed at 4.5 s a frame. In
 `runs/slow/meta.json`, each row's `bloom.on` says whether the bloom was open in that second; it should be for every

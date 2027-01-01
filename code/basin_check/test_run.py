@@ -15,8 +15,8 @@ class Wait(unittest.TestCase):
             if meta: pathlib.Path(d, 'meta.json').write_text('{}')
             run.wait('r', d, time.time() - (0 if meta or line.startswith('stopped') else 41), Alive())
     def test_stop(self):
-        with self.assertRaises(SystemExit) as e: self.ended('stopped: cannot read h_hand=1,2; nothing recorded')
-        self.assertEqual(str(e.exception), 'r: stopped: cannot read h_hand=1,2; nothing recorded')
+        with self.assertRaises(SystemExit) as e: self.ended('stopped: cannot use h_hand=1,2; nothing recorded')
+        self.assertEqual(str(e.exception), 'r: stopped: cannot use h_hand=1,2; nothing recorded')
         with self.assertRaises(SystemExit) as e: self.ended('timer: x')
         self.assertIn('no captures after 40 s', str(e.exception))
         self.ended('timer: x', meta=True)                                     # a finished run with a line in its log is still a finished run
