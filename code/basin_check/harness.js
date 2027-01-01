@@ -13,16 +13,25 @@
 const q = new URLSearchParams(location.search), RUN = q.get('h_run'); if (!RUN) return;
 const num = (k, d) => q.has(k) ? +q.get(k) : d;
 const SECS = num('h_secs', 60), FPS = num('h_fps', 60), CAP = num('h_cap', 1), CAD = num('h_cad', 3), FROM = num('h_from', 0), META = num('h_meta', 0), CW = num('h_w', 800);
-const LIGHT = q.has('h_light') ? q.get('h_light').split(',').map(Number) : []; let lightAt = 0;   // h_light=a,b,c,...: the light switched off at a seconds, on again at b, off at c, and so on
-const HAND = q.has('h_hand') ? q.get('h_hand').split(',') : [], HA = +HAND[0], HB = +HAND[1], HP = HAND.slice(2).map((p) => p.split(':').map(Number)); let handIn = false;
+const nums = (t, sep) => t.split(sep).map((x) => x.trim() === '' ? NaN : +x), BAD = [];   // BAD: a parameter that cannot be read stops the run before its first capture
+const LIGHT = q.has('h_light') ? nums(q.get('h_light'), ',').map((at, i) => ({ at, on:i % 2 === 1 })) : [];   // h_light=a,b,c,...: off at a seconds, on at b, off at c, and so on, each switch thrown in its own second
+if (LIGHT.some((l) => !Number.isFinite(l.at))) BAD.push('h_light=' + q.get('h_light')); LIGHT.sort((a, b) => a.at - b.at);
+const HAND = q.has('h_hand') ? q.get('h_hand').split(',') : [], [HA, HB] = nums(HAND.slice(0, 2).join(), ','), HP = HAND.slice(2).map((p) => nums(p, ':'));
+if (q.has('h_hand') && !(HA < HB && Number.isFinite(HB - HA) && HP.length && HP.every((p) => p.length === 2 && p.every(Number.isFinite)))) BAD.push('h_hand=' + q.get('h_hand'));
+const ALONG = [0]; for (let i = 1; i < HP.length; i++) ALONG.push(ALONG[i - 1] + Math.hypot(HP[i][0] - HP[i - 1][0], HP[i][1] - HP[i - 1][1]));   // the distance drawn by each point: an even pace is even in distance, not in points
+function handAt(f){                                                  // where the hand is a fraction f of the way along its path
+  const d = Math.min(1, Math.max(0, f))*ALONG[ALONG.length - 1]; let i = 1; while (i < HP.length - 1 && ALONG[i] < d) i++;
+  const a = HP[i - 1], b = HP[i] || a, l = ALONG[i] - ALONG[i - 1], g = l > 0 ? (d - ALONG[i - 1])/l : 0;
+  return [a[0] + (b[0] - a[0])*g, a[1] + (b[1] - a[1])*g];
+}
+let hand = 'before';                                                 // before, in the water, lifted
 function handStep(tv, canvas){                                       // the hand, one step: the pointer events of a press, a drag and a lift, on the page's own canvas
-  if (HP.length < 1 || !(tv >= HA) || (!handIn && tv >= HB)) return;
-  const box = document.getElementById('dry').style, bw = parseFloat(box.width), bh = parseFloat(box.height);   // the basin's rectangle as the page's layout() set it: 0.92 basin units wide, the drain at its centre
-  const S = bw/0.92, x = Math.min(1, (tv - HA)/Math.max(1e-6, HB - HA))*(HP.length - 1), i = Math.min(HP.length - 2, Math.floor(x)), f = x - i;
-  const [u, v] = HP.length < 2 ? HP[0] : [HP[i][0] + (HP[i + 1][0] - HP[i][0])*f, HP[i][1] + (HP[i + 1][1] - HP[i][1])*f];
-  const ev = (type) => canvas.dispatchEvent(new PointerEvent(type, { clientX:parseFloat(box.left) + bw/2 + (u - 0.5)*S, clientY:parseFloat(box.top) + bh/2 - (v - 0.5)*S, pointerId:1, pointerType:'touch', isPrimary:true, bubbles:true }));
-  if (tv >= HB) { ev('pointerup'); handIn = false; return; }
-  ev('pointermove'); if (!handIn) { ev('pointerdown'); handIn = true; }
+  if (!HP.length || hand === 'lifted' || tv < HA) return;
+  const box = document.getElementById('dry').style, bw = parseFloat(box.width), bh = parseFloat(box.height), S = bw/0.92;   // the basin's rectangle as the page's layout() set it: 0.92 basin units wide, the drain at its centre
+  const ev = (type, [u, v]) => canvas.dispatchEvent(new PointerEvent(type, { clientX:parseFloat(box.left) + bw/2 + (u - 0.5)*S, clientY:parseFloat(box.top) + bh/2 - (v - 0.5)*S, pointerId:1, pointerType:'touch', isPrimary:true, bubbles:true }));
+  const at = handAt((tv - HA)/(HB - HA));
+  if (hand === 'before') { const p = tv >= HB ? HP[0] : at; ev('pointermove', p); ev('pointerdown', p); hand = 'in'; if (tv < HB) return; }   // a whole touch inside one step is still pressed, then lifted below
+  ev('pointermove', at); if (tv >= HB) { ev('pointerup', at); hand = 'lifted'; }
 }
 let N = num('h_n', Infinity);                                        // frames poured: from kinds.json once it loads (h_n overrides)
 const realST = window.setTimeout.bind(window), realFetch = window.fetch.bind(window);
@@ -59,8 +68,9 @@ const post = (path, body) => realFetch(path, { method:'POST', body });
 window.addEventListener('error', (e) => post(`/log?run=${RUN}`, 'error: ' + e.message));
 
 async function drive(){
+  if (BAD.length) { post(`/log?run=${RUN}`, 'stopped: cannot read ' + BAD.join(' and ') + '; nothing recorded'); return; }
   try { const r = await realFetch('/kinds.json'); if (!r.ok) throw new Error(await r.text()); KINDS = await r.json(); }
-  catch (e) { post(`/log?run=${RUN}`, 'no kinds.json, so no prompts and no bloom timing; nothing recorded: ' + e); return; }
+  catch (e) { post(`/log?run=${RUN}`, 'stopped: no kinds.json, so no prompts and no bloom timing; nothing recorded: ' + e); return; }
   if (!q.has('h_n')) N = KINDS.length;
   await new Promise((r) => realST(r, 400));
   const canvas = document.getElementById('c'), cap = document.createElement('canvas'), dt = 1000/FPS, total = Math.round(SECS*FPS), rows = [], w0 = new RealDate();
@@ -72,7 +82,7 @@ async function drive(){
       const t = timers.shift(); if (t.every) { t.at += t.every; timers.push(t); } try { t.f(...t.a); } catch (e) { post(`/log?run=${RUN}`, 'timer: ' + e); } }
     for (let k = 0; k < 12; k++) await null;                      // the page's own promise chains (the poll)
     while (pending.size) await Promise.all([...pending]);         // a frame lands in the step it was asked for
-    if (window.__basin) while (lightAt < LIGHT.length && (T - T0)/1000 >= LIGHT[lightAt]) window.__basin.light(lightAt++ % 2 === 1);
+    if (window.__basin) while (LIGHT.length && (T - T0)/1000 >= LIGHT[0].at) window.__basin.light(LIGHT.shift().on);
     handStep((T - T0)/1000, canvas);
     const f = raf; raf = null; if (f) f(T);
     const tv = (T - T0)/1000;
@@ -86,5 +96,5 @@ async function drive(){
   await post(`/done?run=${RUN}`, JSON.stringify({ run:RUN, url:location.search, secs:SECS, fps:FPS, cad:CAD, wall:(new RealDate() - w0)/1000, w:innerWidth, h:innerHeight, dpr:devicePixelRatio, rows }));
 }
 const RealDate = Date;
-addEventListener('load', () => realST(drive, 0));
+addEventListener('load', () => realST(() => drive().catch((e) => post(`/log?run=${RUN}`, 'stopped: ' + e)), 0));   // a recording that breaks says so; run.py stops on the line
 })();

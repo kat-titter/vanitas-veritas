@@ -8,11 +8,13 @@ import serve
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 DSF = float(os.environ.get('BASIN_DSF', '1'))           # device pixel ratio of the headless window (1: the black paper's runs)
 NAME = re.compile(r'^[\w-][\w.-]*$')                    # a run's name is one folder under runs/: no separators, never '.' or '..'
-def wait(name, d, t0, chrome):                          # until the page posts its meta.json; loud when it never starts, Chrome dies or it runs past 30 min
+def wait(name, d, t0, chrome):                          # until the page posts its meta.json; loud when the page says it stopped, it never starts, Chrome dies or it runs past 30 min
     meta, log = os.path.join(d, 'meta.json'), os.path.join(d, 'log.txt')
     while True:
         time.sleep(2)
         if os.path.exists(meta): return
+        said = [l for l in open(log).read().splitlines() if l.startswith('stopped: ')] if os.path.exists(log) else []
+        if said: raise SystemExit(f'{name}: {said[0]}')
         if chrome.poll() is not None: raise SystemExit(f'{name}: Chrome exited ({chrome.returncode}) before the run finished')
         n = len([f for f in os.listdir(d) if f.startswith('c')]) if os.path.isdir(d) else 0
         if n == 0 and time.time() - t0 > 40: raise SystemExit(f'{name}: no captures after 40 s' + (': ' + open(log).read() if os.path.exists(log) else ''))
