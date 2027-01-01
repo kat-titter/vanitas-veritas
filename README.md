@@ -16,29 +16,31 @@ Vanitas painters put a skull among the flowers and a soap bubble beside it: *hom
 
 ## How a picture reaches the basin
 
-Gold is a human choice; grey is the machine. Read from [`code/spring.py`](code/spring.py) and [`verse/sync.html`](verse/sync.html).
+White is a human choice; grey is the machine. Read from [`code/spring.py`](code/spring.py) and [`verse/sync.html`](verse/sync.html).
 
 ```mermaid
 flowchart TD
   MJ["Midjourney"] -->|she keeps 8| MOOD["her 8 pictures"]
-  INBOX["a new Midjourney picture"] -.->|joins| MOOD
-  MOOD --> DREAM["a dream: new prompt,<br/>SD 1.5 + LCM-LoRA"]
-  DREAM --> WALK["a slow walk<br/>to the next dream"]
-  WALK --> GRADE["palette lock"]
-  GRADE --> UP["Real-ESRGAN x4,<br/>Neural Engine"]
-  UP --> FEED["frame feed,<br/>every 2.5 to 3.5 s"]
-  FEED --> BASIN["veritas: stable fluids,<br/>WebGL2"]
-  RES["stored dreams"] -.->|spring asleep| BASIN
+  INBOX["a new Midjourney picture"] -.->|joins, and is the next dream| MOOD
+  MOOD -->|one, at random| DREAM
+  LAST["the last dream"] -->|pulled 35 to 60% toward her picture,<br/>34 to 44% re-dreamed from new words| DREAM["a new dream<br/>SD 1.5 + LCM-LoRA"]
+  DREAM -->|becomes the last dream| LAST
+  DREAM -->|the way from the last dream,<br/>bent 20 to 40% toward a third picture| WAY["3 waypoints, dreamed"]
+  WAY -->|one curve through them| WALK["16 frames a dream"]
+  WALK -->|palette lock| GRADE["a graded frame,<br/>640 x 480"]
+  GRADE -->|Real-ESRGAN x4,<br/>Neural Engine| UP["the frame at<br/>2560 x 1920"]
+  UP -->|poured every 2.5 to 3.5 s| BASIN["veritas: the frame re-forms in water<br/>bloom, bubbles, glass, drain"]
+  RES["stored dreams"] -.->|spring silent 20 to 28 s| BASIN
   HAND["a visitor's hand"] --> BASIN
-  classDef human fill:#2a1f12,stroke:#E2A461,color:#F0ECE4
+  classDef human fill:#F0ECE4,stroke:#F0ECE4,color:#16171a
   classDef machine fill:#16171a,stroke:#8A8378,color:#ECE7DD
   class MJ,MOOD,INBOX,HAND human
-  class DREAM,WALK,GRADE,UP,FEED,BASIN,RES machine
+  class LAST,DREAM,WAY,WALK,GRADE,UP,BASIN,RES machine
 ```
 
 ## A dream blooms, holds and dissolves
 
-The frames the spring pours read as their subject 90% of the time; over six minutes of one stored feed the basin kept that for 25%. Recorded on the real page, with CLIP reading one capture a second, each step of the water was then measured in turn, every row over the same 200 s of that feed:
+The frames the spring pours read as their subject 90% of the time; over six minutes of one stored feed the basin kept that for 25%. Recorded on the real page, with CLIP reading one capture a second, each step of the water was then measured in turn on 14 Dec 2026, every row over the same 200 s of that feed:
 
 | stack | seconds the subject reads, over 200 s |
 |---|---|
@@ -48,30 +50,62 @@ The frames the spring pours read as their subject 90% of the time; over six minu
 | + soap bubbles, as it was | 33 to 55% (three recordings that differ in where the bubbles land) |
 | **bloom + half-size bubbles, as it is** | **65%** |
 
-Over the full six minutes the basin now reads as its subject for 53% of the seconds, where it read 25%. The bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/veritas/blackpaper.html#bloom).
+Over the full six minutes the basin then read as its subject for 53% of the seconds, where it had read 25%. The drain became a hole that afternoon; the numbers have not been taken again with it. The bubbles are half the size, and from the middle of each walk the picture re-forms fast inside a front that opens from one spot, holds while the dream lands, then lets go. The page times it from the prompt, which changes on the frame after a dream; the spring is untouched. `?bloom=0&bubr=1` gives the water as it was. The walk-through, one walk second by second and every setting tried: [the black paper, section 04](https://kat-titter.github.io/veritas/blackpaper.html#bloom).
 
 ## Kept small, kept running
 
 Each choice was measured on an Apple M5 with 16 GB.
 
-- **2.3 GB of GPU memory**: the model in half precision; only the decoder in full, which keeps colours clean.
-- **Memory handed back** after every dream and stretch: the process went from 10 GB to 5.8 GB.
+- **4.8 GB of GPU memory**, the figure the spring logs after every dream: the model in half precision; only the decoder in full, which keeps colours clean.
+- **Memory handed back** after every dream and stretch. The whole process measures 9.0 to 9.5 GB.
 - **The upscaler in its own process**, on the Neural Engine: Core ML holds Python's lock, so it cannot share one with the dreaming.
 - **No black frames**: attention slicing turns fp16 dreams to NaN on Apple GPUs, so it is off, and an empty dream raises instead of pouring.
-- **It keeps flowing**: a GPU error restarts from the last dream; a failed upscale gives a plainly enlarged frame, and frames stay plain while a new upscaler loads beside the pour; six frames wait in a queue poured every 2.5 to 3.5 s.
+- **It keeps flowing**: a GPU error restarts from the last dream; the Neural Engine is asked twice for a frame it refuses, which saved 25 of 26 in its first three days; a frame refused twice is enlarged plainly, and frames stay plain while a new upscaler loads beside the pour; six frames wait in a queue poured every 2.5 to 3.5 s.
 - **Little kept**: the last 60 frames on disk; prompts walked by a stride, never stored; the place in them survives a restart. A face at the sink is never written to disk.
 - **Little shown**: the spring serves only the page, the newest-frame note and the frames, never its key or its state.
 - **The basin at 60 fps** on a 1440 x 900 retina screen in Chrome: bubbles far from a pixel are skipped before any trig.
 
 ## Sleepwalking: what the water shows
 
-The spring sleepwalks. Each dream starts from the last one, pulled 35–60% toward one of the eight Midjourney pictures, and is then re-dreamed from new words. The way to the next dream bends 20–40% toward a third picture, both picks at random, through three dreamed waypoints, and every frame between is read off one smooth curve. The words come in a scrambled order. A dream, then a random walk to the next. A new subject arrives about every 45 s.
+The spring sleepwalks. Each dream starts from the last one, pulled 35–60% toward one of the eight Midjourney pictures, and is then re-dreamed 34–44% from new words. The way to the next dream bends 20–40% toward a third picture, both picks at random, through three dreamed waypoints, and every frame between is read off one smooth curve: 16 frames a dream. The words come in a scrambled order, each dream's lying between two prompts. A dream, then a random walk to the next. A new subject arrives about every 42 s when the Mac is free, and later when it is busy.
 
-![Fig. 12: a timeline of dreams, waypoints and the walk, with the Midjourney pictures each step leans on](documents/assets/timing/fig12_timeline.webp)
+### One dream, followed through the loop
+
+The walk the spring poured on 28 December 2026 at 21:36:52: frames `f276746` to `f276761`, 39 s. Its words were `vanitas [skull, a face, eyes closed, a wristwatch], just before waking in cold light`, with a little of `[peony, soap bubble, hands under running water], drifting apart at first light`. Every dream below is a frame the spring wrote that night, in the order of the diagram above.
+
+**1. One of my 8 pictures, the last dream, a new dream.**
+
+![Three pictures side by side: a Midjourney picture of a skull made of white dots over a sleeping face; the last dream, a daisy with two gold bubbles; the new dream, a white skull in profile](documents/assets/ex_pull.webp)
+
+Left, my picture. The spring does not log which of the eight it picks; this is the one the new dream most resembles in light and dark, so it is inferred. Middle, the last dream: a daisy and two bubbles. Right, the new dream: the daisy pulled toward my picture, then re-dreamed from the words.
+
+**2. Three waypoints, dreamed; 16 frames a dream.**
+
+![The walk's 16 frames in a four by four grid: the daisy loses its petals, a skull forms in profile, its teeth and eye sockets sharpen](documents/assets/ex_walk16.webp)
+
+Read left to right, top to bottom. Each row ends on a dreamed place: waypoints 1, 2 and 3, then the new dream. The three frames before each are read off the curve.
+
+**3. A graded frame, 640 x 480.**
+
+![My Midjourney picture twice: as the spring holds it, and after the palette lock, cooler and with deeper blacks](documents/assets/ex_grade.webp)
+
+The spring keeps no frame from before its palette lock, so the lock is shown on my picture instead: as the spring holds it, then graded. Cool monochrome, gold only where the source was warm, deeper blacks.
+
+**4. The frame at 2560 x 1920.**
+
+![The skull's teeth close up, twice: enlarged plainly, soft; and as Real-ESRGAN drew them, sharp](documents/assets/ex_upscale.webp)
+
+The skull's teeth, one sixteenth of the frame. Left, enlarged plainly; right, Real-ESRGAN's own pixels. The 640 x 480 frame is not kept either, so the left half is the large frame reduced and enlarged again.
+
+**5. veritas: the frame re-forms in water.**
+
+![The new dream four times: as poured, then in the basin with water, with glass, and with bubbles; the drain is a dark hole on the skull's cheek](documents/assets/ex_basin.webp)
+
+The new dream as poured, then the page itself 2 s later: with water, with glass, with bubbles. The dark hole is the drain. The skull still reads.
 
 **Nothing said no to people.** Asked only for `vanitas`, Midjourney put a woman, eyes closed, into five pictures of five; asked for flower, skull and bubble, into none. No prompt asked for a person, and none carried `--no people`. That absence is kept on purpose: the face Midjourney supplied became part of the word list (`a face, eyes closed`), so faces and skulls surface in the basin.
 
-**Two authors.** Midjourney is the human side: I picked the eight pictures, and the faces in them arrived uninvited. Stable Diffusion is the machine's side: it repaints about 40% of each dream from the words.
+**Two authors.** Midjourney is the human side: I picked the eight pictures, and the faces in them arrived uninvited. Stable Diffusion is the machine's side: it repaints 34–44% of each dream from the words.
 
 **In the stored dreams.** When the spring sleeps, the web basin pours stored dreams. Among them are the three pictures behind the stills submitted to Currents in December 2026, each held for 15 s so it has time to form in the water.
 
