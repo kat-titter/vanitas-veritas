@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Record a list of basin configs one at a time, then score them (never both at once: the scorer is heavy).
-  python3 sweep.py table                          the black paper's Figure 3 table and its six-minute pair
+  python3 sweep.py table                          the layer table in this folder's README and its six-minute pair
   python3 sweep.py <secs> name=params ...         any configs; params are the page's own, e.g. 'old=bloom=0&bubr=1'
 A run already recorded with the same query, page, harness and feed (meta.json keeps the query and their fingerprint) is not
 recorded again; any change records it again. BASIN_SPRING=<a live spring's now.json>: the sweep
