@@ -31,7 +31,7 @@ that feed the numbers cannot be reproduced; any stored walk of `code/spring.py` 
 | `run.py` | one recording in headless Chrome: `run.py <run> "<page params>" [secs] ["<h_ params>"]` |
 | `score.py` | CLIP ViT-B/32 on each capture and its frame; writes `runs/<run>/scores.json` |
 | `sweep.py` | records a list of runs one at a time, then scores them |
-| `figure.py` | the black paper's Figure 4 from one scored run: ranks the seconds, takes the middle one of each eighth, writes the web copies (`documents/assets/basin_clip_<run>_<1-8>.webp`) and the section. Stills are named by run, so a new run never changes a picture the published paper is showing: remove a former run's stills once the paper is published. The paper's markers are checked before anything is written |
+| `figure.py` | the black paper's Figure 4 from one scored run: ranks the seconds, takes the middle one of each eighth, writes the web copies (`documents/assets/basin_clip_<run>_c<capture>.webp`) and the section. A still's name says which capture of which run it holds, so no later pick changes a picture the published paper is showing; stills the paper no longer names can go once it is published. A run is read up to its first black capture. Checks: `test_figure.py` |
 
 It needs Chrome, and for the scorer numpy, pillow, torch and transformers (run with torch 2.8.0 and transformers
 4.57.6, the CLIP weights in the local cache, `HF_HUB_OFFLINE=1`). Captures land in `runs/`, ignored by git;
@@ -46,5 +46,5 @@ A slow spring is one parameter: `run.py slow "" 230 h_cad=4.5` pours the feed at
 row whose `seq` is a multiple of 16, a dream frame.
 
 A recording can go black part-way: beside a busy spring on 31 Dec 2026 the headless page lost its canvas at second 200 and
-every later capture was black while the feed kept advancing. `figure.py` stops on a run like that; `--to 200` uses the
-seconds before it.
+every later capture was black while the feed kept advancing. `figure.py` reads a run up to its first black capture and says in
+the caption where that was; `score.py`'s own line for such a run still counts the black captures.

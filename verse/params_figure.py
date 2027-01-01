@@ -9,7 +9,7 @@ SPRING = 'https://github.com/kat-titter/vanitas-veritas/blob/6a83591/code/spring
 SYNC = 'https://github.com/kat-titter/vanitas-veritas/blob/88de36e7c86227b6a7b82a0cbf8a371e8e47bcf3/verse/sync.html#L'
 # a point: (value, measure or '', picked)     a span: ((from, to), '', picked)
 DREAM = [  # picked by eye; commits 02d88eb, 19c02d7 (26 Oct 2026), 97c164f, 568964d; the time lapse of 14 Dec 2026 (B, C)
-    ('dream strength', 'share of the picture redrawn', (.2, .7), (.2, .3, .4, .5, .6, .7), [((.26, .37), '', 0), ((.34, .44), '', 1), ((.48, .56), '', 0), ((.58, .66), '', 0)],
+    ('dream strength', 'share of the picture redrawn', (.2, .7), (.2, .3, .4, .5, .6, .7), [((.26, .37), '', 0), ((.34, .44), '', 1), ((.42, .58), '', 0), ((.48, .56), '', 0), ((.55, .65), '', 0), ((.58, .66), '', 0)],   # .42-.58 until 26 Oct (02d88eb removes it); .48-.56 proposed 12 Dec; .55-.65 measured on a branch 9 Dec (152561e), not adopted; .58-.66 the 14 Dec time lapse
      'The subject just surfaces, barely clear. Lower was a fluid blur; from .60 up it is crisp, loses the sparks and reads as stock Stable Diffusion.', SPRING + '49', 'spring.py:49'),
     ('frames a dream', 'one poured every 2.5 to 3.5 s', (8, 56), None, [(16, '', 1), (48, '', 0)],
      'A new subject about every 45 s, so a 20 s visitor has an even chance of seeing one become the next. At 48 a dream took two minutes.', SPRING + '53', 'spring.py:53'),
@@ -36,10 +36,10 @@ def row(name, unit, rng, ticks, items, why, href, src):
     spans = isinstance(items[0][0], tuple)
     won = set() if spans else {i[0] for i in items if i[2]}
     for v in (ticks or [i[0] for i in items]): s.append(f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="26" y2="31"/><text{" class=" + chr(34) + "w" + chr(34) if v in won else ""} x="{X(v):.1f}" y="44" text-anchor="middle">{fmt(v)}</text>')
-    s.append('</g>'); last = -99; lane = 0
+    s.append('</g>'); top = 0; ends = []                           # where the last span of each lane ends: a span takes the lowest lane it clears by 6 px
     for v, m, pick in items:
         if spans:
-            a, b = X(v[0]), X(v[1]); lane = 1 - lane if a < last + 6 else 0; y = 15 - 11*lane; last = b
+            a, b = X(v[0]), X(v[1]); lane = next((i for i, e in enumerate(ends) if a >= e + 6), len(ends)); ends[lane:lane + 1] = [b]; y = 15 - 11*lane; top = min(top, y - 5)
             s.append(f'<rect class="sp" x="{a:.1f}" y="{y}" width="{b - a:.1f}" height="6" rx="3"><title>{fmt(v[0])} to {fmt(v[1])}{", the pick" if pick else ""}</title></rect>')
             if pick: s.append(f'<rect class="pk" x="{a - 4:.1f}" y="{y - 4}" width="{b - a + 8:.1f}" height="14" rx="7"/>')
         else:
@@ -49,7 +49,7 @@ def row(name, unit, rng, ticks, items, why, href, src):
             if pick: s.append(f'<circle class="pk" cx="{x:.1f}" cy="26" r="8"/>')
     picked = ' and '.join((f'{fmt(v[0])} to {fmt(v[1])}' if spans else fmt(v)) for v, m, p in items if p)
     link = f' <a class="src" href="{href}">{src}</a>' if href else ''
-    return (f'        <div class="pr"><b>{name}<span>{unit}</span></b><svg viewBox="0 0 360 48" role="img" aria-label="{re.sub("&rsquo;", "’", name)}: tried {len(items) - (2 if log else 0)} values; the pick is {picked}.">'
+    return (f'        <div class="pr"><b>{name}<span>{unit}</span></b><svg viewBox="0 {top} 360 {48 - top}" role="img" aria-label="{re.sub("&rsquo;", "’", name)}: tried {len(items) - (2 if log else 0)} values; the pick is {picked}.">'
             + ''.join(s) + f'</svg><p>{why}{link}</p></div>')
 def grid(title, cols, rows, cells, pick, foot):     # cells[r][c] = (text, 0-1 shade)
     out = [f'        <div class="pg"><b>{title}</b><div class="cells" style="grid-template-columns:auto repeat({len(cols)},minmax(44px,58px))"><span></span>' + ''.join(f'<span class="h">{c}</span>' for c in cols)]
