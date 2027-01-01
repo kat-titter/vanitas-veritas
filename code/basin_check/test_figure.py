@@ -2,6 +2,7 @@
 # Checks of figure.py that need no run, no model, no picture and no installed package:   python3 code/basin_check/test_figure.py
 #   the seconds   read from second 15, up to the first black capture; refused unless one capture a second
 #   the picks     the middle second of each eighth of the ranking, least to most legible; refused under eight
+#   the page      a run that set anything else on the page is named by its switches, never their values; one black capture is not called a blackout
 #   the stills    named by run and capture; a name holding another picture is seen
 #   the paper     left as it was when a marker is missing
 import os, sys, tempfile, unittest
@@ -18,7 +19,7 @@ class Figure(unittest.TestCase):
             with self.assertRaises(SystemExit): figure.keep(bad, lambda r: False)
     def test_picks(self):
         mixed = rows(95)                                                                                # 80 seconds from 15 on; their numbers in a scrambled order, on two subjects
-        for r in mixed: k = (r['n']*37) % 95; r['raw_top'] = k % 2; r['p'] = [k/100, k/100, 0, 0, 0]
+        for r in mixed: k = (r['n']*37) % 95; r['raw_top'] = k % 2; r['p'] = [k/100, ((k*53) % 95)/100, 0, 0, 0]   # the two subjects' numbers in different orders
         live = figure.keep(mixed, lambda r: False)[0]; ranked, chosen = figure.picks(live)
         by_number = sorted(live, key=lambda r: r['p'][r['raw_top']])                                    # the order worked out here, not taken from picks()
         self.assertEqual([r['n'] for r in chosen], [by_number[i]['n'] for i in (5, 15, 25, 35, 45, 55, 65, 75)])
@@ -26,6 +27,12 @@ class Figure(unittest.TestCase):
         with self.assertRaises(SystemExit): figure.picks(live[:7])
         fluid = [dict(r, raw_top=figure.FLUID) for r in rows(95)]; live = figure.keep(fluid, lambda r: False)[0]
         with self.assertRaises(SystemExit): figure.picks(live)                                          # a frame read as fluid has no subject to rank
+    def test_page(self):
+        self.assertEqual(figure.extra('?spring=/feed/&solo&reservoir=off&h_run=a&h_secs=387'), [])      # what every recording sets
+        names = figure.extra('?spring=/feed/&solo&sink&camera&key=NOT_FOR_PRINT&h_cad=4.5&bloom=0'); self.assertEqual(names, ['bloom', 'camera', 'h_cad', 'key', 'sink'])
+        self.assertNotIn('NOT_FOR_PRINT', ' '.join(names))                                              # a value never reaches the message or the paper
+        one, all_ = dict(cut=40, rest=False), dict(cut=40, rest=True)
+        self.assertEqual((figure.black_note(dict(cut=None, rest=False)), 'black from' in figure.black_note(one), 'black from' in figure.black_note(all_)), ('', False, True))
     def test_stills(self):
         self.assertEqual(figure.still('a_run', {'n': 47}), 'basin_clip_a_run_c0047.webp')
         with tempfile.TemporaryDirectory() as d:

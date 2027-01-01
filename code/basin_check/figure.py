@@ -12,6 +12,8 @@ of each. Nothing is picked by eye.
 A black capture is the recorder failing, not the basin (31 Dec 2026: the headless page lost its canvas beside a busy spring), so
 a run is read up to its first black capture and the caption says where that was. The figure counts seconds, so it reads only
 runs recorded at one capture a second.
+The figure is of the page as published: a run that set anything else on the page is refused, and only the names of what
+it set are printed, since a value can be a key. The date in the caption is the 'day' run.py wrote into meta.json.
 Web copies: documents/assets/basin_clip_<run>_c<capture>.webp, 480 px wide. A name says which capture of which run it holds,
 so no later pick changes a picture the published paper is showing; a name that already holds another picture is refused."""
 import io, json, os, sys, time
@@ -32,10 +34,14 @@ def load(run):
     d = json.load(open(os.path.join(RUNS, run, 'scores.json')))
     m = json.load(open(os.path.join(RUNS, run, 'meta.json')))
     live, cut, rest = keep(d['rows'], lambda r: ImageStat.Stat(Image.open(os.path.join(RUNS, run, f"c{r['n']:04d}.jpg")).convert('L').resize((60, 40))).mean[0] < 3)
-    own = [q for q in d.get('url', '').lstrip('?').split('&') if q and not q.startswith(('spring=', 'solo', 'reservoir=', 'h_'))]   # what the run set on the page beyond the recorder's own switches
-    page = 'the page as published' if not own else f'the page with <code>?{"&amp;".join(own)}</code>'
+    if extra(d.get('url', '')): sys.exit(f"{run} set {', '.join(extra(d['url']))} on the page: Figure 4 is of the page as published; nothing written")
+    if not m.get('day'): sys.exit(f"{run}: meta.json has no 'day' (run.py writes it since 31 Dec 2026); add the recording's date as \"day\": \"YYYY-MM-DD\"; nothing written")
     ranked, chosen = picks(live)                         # exits, with a sentence, when too few seconds are left to rank
-    return {'same': 100*sum(r['ok'] for r in live)/len(live), 'raw_reads': 100*sum(r['raw_top'] != FLUID for r in live)/len(live), 'page': page, 'cut': cut, 'rest': rest, 'view': f"{m['w']} &times; {m['h']}"}, live, ranked, chosen
+    return {'same': 100*sum(r['ok'] for r in live)/len(live), 'raw_reads': 100*sum(r['raw_top'] != FLUID for r in live)/len(live), 'day': time.strftime('%-d %b %Y', time.strptime(m['day'], '%Y-%m-%d')), 'cut': cut, 'rest': rest, 'view': f"{m['w']} &times; {m['h']}"}, live, ranked, chosen
+def extra(url):                                          # the names, never the values, of what a run set on the page beyond what every recording sets: a value can be a key
+    return sorted({q.split('=')[0] for q in url.lstrip('?').split('&') if q} - {'spring', 'solo', 'reservoir', 'h_run', 'h_secs'})
+def black_note(S):                                       # one wording for the caption and the terminal: a blackout only when every later capture is black too
+    return '' if S['cut'] is None else f'; its captures are black from second {S["cut"]}' if S['rest'] else f'; the capture at second {S["cut"]} is black and the run is read up to it'
 def held(f, b): return os.path.exists(f) and open(f, 'rb').read() != b   # a still by this name that is another picture. The bytes are a fresh encode, so a changed encoder also lands here: the safe side
 def still(run, r): return f"basin_clip_{run}_c{r['n']:04d}.webp"
 def put(f, a, b, new):                                   # the text between two markers, replaced whole. Both markers are found before the file is touched, and the new page is swapped in from a finished copy
@@ -47,10 +53,10 @@ def picks(live):
     if len(ranked) < N: sys.exit(f'{len(ranked)} seconds with a subject in the frame poured: {N} pictures need at least {N}; nothing written')
     return ranked, [ranked[int((k + .5)*len(ranked)/N)] for k in range(N)]
 def html(run, S, live, ranked, chosen, sizes):
-    tile = []; day = time.strftime('%-d %b %Y', time.localtime(os.path.getmtime(os.path.join(RUNS, run, 'meta.json'))))
+    tile = []
     kinds = sorted({NAMES[r['raw_top']] for r in live})   # what CLIP read the frames poured in these seconds as
     only = f"Every second read here pours a {kinds[0]}, so other subjects are untested. " if len(kinds) == 1 and kinds[0] != 'fluid' else ''   # never beside the fluid sentence below: that one needs a frame read as fluid
-    unread = len(live) - len(ranked); part = f', seconds {live[0]["s"]} to {live[-1]["s"]}' + ('' if S['cut'] is None else f'; its captures are black from second {S["cut"]}' if S['rest'] else f'; the capture at second {S["cut"]} is black and the run is read up to it')
+    unread = len(live) - len(ranked); part = f', seconds {live[0]["s"]} to {live[-1]["s"]}' + black_note(S)
     for k, r in enumerate(chosen, 1):
         w, h = sizes[k - 1]; pct = round(100*r['q']); subj = NAMES[r['raw_top']]; top = NAMES[r['top']]
         tile.append(f'        <div class="tile"><img src="{SITE}{still(run, r)}" width="{w}" height="{h}" loading="lazy" alt="the basin at second {r["s"]} of the run: CLIP names {top}, and gives the {subj} poured {pct}%">'
@@ -69,7 +75,7 @@ def html(run, S, live, ranked, chosen, sizes):
         <div class="ramp"><svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">{ticks}{marks}</svg><i></i><div class="sc"><span style="left:0">0%</span><span style="left:20%">20% a blind guess</span><span style="left:100%">100%</span></div></div>
         <span>more legible</span>
       </div>
-      <figcaption><b>Figure 4. The basin at eight seconds of one recording, from least to most legible.</b> Under each: the probability CLIP gives the subject being poured, and the label it names first. The seconds were ranked by that number and the middle one of each eighth is shown; each tick on the key is one second. Run <code>{run}</code>, {day}: {len(live)} s of {S["page"]}{part}. Source: <a class="src" href="https://github.com/kat-titter/vanitas-veritas/tree/main/code/basin_check">code/basin_check</a>.</figcaption>
+      <figcaption><b>Figure 4. The basin at eight seconds of one recording, from least to most legible.</b> Under each: the probability CLIP gives the subject being poured, and the label it names first. The seconds were ranked by that number and the middle one of each eighth is shown; each tick on the key is one second. Run <code>{run}</code>, {S["day"]}: {len(live)} s of the page as published{part}. Source: <a class="src" href="https://github.com/kat-titter/vanitas-veritas/tree/main/code/basin_check">code/basin_check</a>.</figcaption>
     </figure>
     <p class="note">Limits: one stored feed, at {S["view"]}. {only}{f"In {unread} of the {len(live)} s CLIP reads the poured frame itself as fluid: those count as not legible and are not ranked. " if unread else ""}Neighbouring seconds are alike, so the share rests on far fewer independent looks than seconds. CLIP missed plain faces in an earlier test. The settings behind this water: <a href="#params">Figure 2</a>.</p>'''
 if __name__ == '__main__':
@@ -84,7 +90,7 @@ if __name__ == '__main__':
         b = io.BytesIO(); im.save(b, 'WEBP', quality=72, method=6); f = os.path.join(ASSETS, still(run, r)); made.append((f, b.getvalue(), im.size))
         if opts and held(f, b.getvalue()): sys.exit(f'{f} holds another picture: a run of this name was recorded before and the paper may be showing it. Record under a new name; nothing written')
         print(f"{k}: second {r['s']:3}  frame {r['seq']:3}  poured {NAMES[r['raw_top']]:11}  CLIP names {NAMES[r['top']]:11}  {100*r['q']:5.1f}%  legible {r['ok']}", file=sys.stderr)
-    print(f"{run}: {len(live)} s (seconds {live[0]['s']} to {live[-1]['s']}{', black from ' + str(S['cut']) if S['cut'] is not None else ''}), {len(ranked)} ranked, legible {S['same']:.1f}%, frames poured read {S['raw_reads']:.1f}%", file=sys.stderr)
+    print(f"{run}: {len(live)} s (seconds {live[0]['s']} to {live[-1]['s']}{black_note(S)}), {len(ranked)} ranked, legible {S['same']:.1f}%, frames poured read {S['raw_reads']:.1f}%", file=sys.stderr)
     if opts:
         block = html(run, S, live, ranked, chosen, [m[2] for m in made])
         for f, b, _ in made: open(f, 'wb').write(b)

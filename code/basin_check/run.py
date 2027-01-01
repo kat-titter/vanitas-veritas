@@ -39,7 +39,7 @@ def run(name, params='', secs=387, extra='', size=(1200, 900)):
     try: wait(name, d, t0, pr)
     finally:
         pr.terminate(); time.sleep(0.5); shutil.rmtree(prof, ignore_errors=True)
-    m = json.load(open(os.path.join(d, 'meta.json'))); m['code'] = fingerprint(); json.dump(m, open(os.path.join(d, 'meta.json'), 'w')); log = os.path.join(d, 'log.txt'); print(f"{name}: {len(m['rows'])} captures, {m['secs']} s of basin in {time.time() - t0:.0f} s  ({m['w']}x{m['h']} @{m['dpr']})", flush=True)
+    m = json.load(open(os.path.join(d, 'meta.json'))); m['code'] = fingerprint(); m['day'] = time.strftime('%Y-%m-%d'); json.dump(m, open(os.path.join(d, 'meta.json'), 'w')); log = os.path.join(d, 'log.txt'); print(f"{name}: {len(m['rows'])} captures, {m['secs']} s of basin in {time.time() - t0:.0f} s  ({m['w']}x{m['h']} @{m['dpr']})", flush=True)
     if os.path.exists(log): print(f'{name}: the page logged: ' + open(log).read().strip(), flush=True)
     return m
 if __name__ == '__main__':

@@ -31,7 +31,7 @@ that feed the numbers cannot be reproduced; any stored walk of `code/spring.py` 
 | `run.py` | one recording in headless Chrome: `run.py <run> "<page params>" [secs] ["<h_ params>"]` |
 | `score.py` | CLIP ViT-B/32 on each capture and its frame; writes `runs/<run>/scores.json` |
 | `sweep.py` | records a list of runs one at a time, then scores them |
-| `figure.py` | the black paper's Figure 4 from one scored run: ranks the seconds, takes the middle one of each eighth, writes the web copies (`documents/assets/basin_clip_<run>_c<capture>.webp`) and the section. A still's name says which capture of which run it holds, so no later pick changes a picture the published paper is showing; stills the paper no longer names can go once it is published. A run is read up to its first black capture. Checks: `test_figure.py` |
+| `figure.py` | the black paper's Figure 4 from one scored run: ranks the seconds, takes the middle one of each eighth, writes the web copies (`documents/assets/basin_clip_<run>_c<capture>.webp`) and the section. A still's name says which capture of which run it holds, so no later pick changes a picture the published paper is showing; stills the paper no longer names can go once it is published. A run is read up to its first black capture, and a run that set anything else on the page is refused (the figure is of the page as published). The caption's date is the `day` that `run.py` writes into `meta.json`. Checks: `test_figure.py` |
 
 It needs Chrome, and for the scorer numpy, pillow, torch and transformers (run with torch 2.8.0 and transformers
 4.57.6, the CLIP weights in the local cache, `HF_HUB_OFFLINE=1`). Captures land in `runs/`, ignored by git;
