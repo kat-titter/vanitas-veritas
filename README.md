@@ -58,7 +58,7 @@ Each choice was measured on an Apple M5 with 16 GB.
 
 - **4.8 GB of GPU memory**, the figure the spring logs after every dream: the model in half precision; only the decoder in full, which keeps colours clean.
 - **Memory handed back** after every dream and stretch. The whole process measures 9.0 to 9.5 GB.
-- **The upscaler in its own process**, on the Neural Engine: Core ML holds Python's lock, so it cannot share one with the dreaming.
+- **The upscaler and the frame decoder each in their own process**, on the Neural Engine and the GPU: Core ML holds Python's lock, so neither can share one with the dreaming.
 - **No black frames**: attention slicing turns fp16 dreams to NaN on Apple GPUs, so it is off, and an empty dream raises instead of pouring.
 - **It keeps flowing**: a GPU error restarts from the last dream; the Neural Engine is asked twice for a frame it refuses, which saved 25 of 26 in its first three days; a frame refused twice is enlarged plainly, and frames stay plain while a new upscaler loads beside the pour; six frames wait in a queue poured every 2.5 to 3.5 s.
 - **Little kept**: the last 60 frames on disk; prompts walked by a stride, never stored; the place in them survives a restart. A face at the sink is never written to disk.

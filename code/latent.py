@@ -18,25 +18,66 @@ def catmull(u, p0, p1, p2, p3):
     u2, u3 = u*u, u*u*u
     return 0.5*((2*p1) + (-p0 + p2)*u + (2*p0 - 5*p1 + 4*p2 - p3)*u2 + (-p0 + 3*p1 - 3*p2 + p3)*u3)
 
-def decoder_engine(vae, h, w, package=None):
-    """The VAE's way out as a Core ML program on the GPU, for latents of one size (h x w): the same decoder and weights, converted
-    once (about a minute, kept in code/models/) from the full-precision VAE while it is still on the CPU. Returns z -> the
-    decoder's answer, -1..1. Core ML's own GPU path ran it in half the time of the half-precision decoder here, the same
-    picture to within 4 levels of 255 (48 frames of a recorded walk, twice, 2026-12-31); its Neural Engine path is faster still
-    and moves the picture more, so it is not used."""
-    import coremltools as ct
+LOAD_S = 120                    # the longest the decoder's process may take to load its model and say hello
+DECODE_S = 10                   # and to answer one latent (0.5 to 0.7 s measured, the slower on a Mac at load 88)
+
+def decoder_package(vae, h, w, package=None):
+    """The VAE's way out as a Core ML program for latents of one size (h x w): the same decoder and weights, converted once
+    (about a minute, kept in code/models/) from the full-precision VAE while it is still on the CPU. Returns the package's path."""
     package = package or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models', f'vae_decoder_sd15_{w}x{h}.mlpackage')
-    if not os.path.isdir(package):
-        class Out(torch.nn.Module):
-            def __init__(self): super().__init__(); self.q, self.d, self.sc = vae.post_quant_conv, vae.decoder, vae.config.scaling_factor
-            def forward(self, z): return self.d(self.q(z/self.sc))
-        with torch.no_grad(): tr = torch.jit.trace(Out().eval().requires_grad_(False), torch.randn(1, 4, h, w))
-        ml = ct.convert(tr, inputs=[ct.TensorType(name='z', shape=(1, 4, h, w))], outputs=[ct.TensorType(name='x')],
-                        convert_to='mlprogram', compute_precision=ct.precision.FLOAT16, minimum_deployment_target=ct.target.macOS15)
-        os.makedirs(os.path.dirname(os.path.abspath(package)), exist_ok=True); new = package[:-len('.mlpackage')] + '.new.mlpackage'
-        ml.save(new); os.replace(new, package)      # a conversion that was cut short leaves no package to load
+    if os.path.isdir(package): return package
+    import coremltools as ct
+    class Out(torch.nn.Module):
+        def __init__(self): super().__init__(); self.q, self.d, self.sc = vae.post_quant_conv, vae.decoder, vae.config.scaling_factor
+        def forward(self, z): return self.d(self.q(z/self.sc))
+    with torch.no_grad(): tr = torch.jit.trace(Out().eval().requires_grad_(False), torch.randn(1, 4, h, w))
+    ml = ct.convert(tr, inputs=[ct.TensorType(name='z', shape=(1, 4, h, w))], outputs=[ct.TensorType(name='x')],
+                    convert_to='mlprogram', compute_precision=ct.precision.FLOAT16, minimum_deployment_target=ct.target.macOS15)
+    os.makedirs(os.path.dirname(os.path.abspath(package)), exist_ok=True); new = package[:-len('.mlpackage')] + '.new.mlpackage'
+    ml.save(new); os.replace(new, package)          # a conversion that was cut short leaves no package to load
+    return package
+
+def _decode(conn, package, shape):
+    """The decoder's own process: Core ML holds Python's lock for the whole of a decode (a thread beside one stood still for up
+    to 1.3 s, 2027-01-01), so it cannot share one with the pour, the basin's server and the tunnel watch. It only loads the
+    package; a latent comes in as float32 bytes and the decoder's answer goes back the same way. A decode Core ML refuses ends
+    this process with Core ML's words in the log, and the spring reads that as a decoder that has died."""
+    import coremltools as ct
     m = ct.models.MLModel(package, compute_units=ct.ComputeUnit.CPU_AND_GPU)
-    return lambda z: torch.from_numpy(m.predict({'z': z.detach().float().cpu().numpy()})['x'].astype(np.float32))
+    def run(z):                                     # a copy: Core ML refuses an array it may not write to, as one over bytes is
+        return m.predict({'z': np.frombuffer(z, np.float32).reshape(shape).copy()})['x'].astype(np.float32, copy=False).tobytes()
+    run(bytes(4*int(np.prod(shape))))               # the first decode readies the GPU's program: the hello means a decode is fast
+    conn.send_bytes(b'hello')
+    while True:
+        try: z = conn.recv_bytes()
+        except (EOFError, OSError): return          # the spring has stopped
+        conn.send_bytes(run(z))
+
+def decoder_engine(vae, h, w, package=None):
+    """The way out through Core ML's own GPU path, in a process of its own (_decode): half the time of the half-precision decoder
+    here, the same picture to within 4 levels of 255 (48 frames of a recorded walk, twice, 2026-12-31); its Neural Engine path
+    is faster still and moves the picture more, so it is not used. Returns z -> the decoder's answer, -1..1, once the process
+    has said hello. A process that dies, or is silent past its deadline, is killed and the asking raises; it is not started
+    again: what decodes instead (Vae) is the same picture about half a second a frame slower, where a new process would cost a
+    thread and a waiting state for a failure not yet seen once, and the next start of the spring brings it back."""
+    import multiprocessing as mp
+    package = decoder_package(vae, h, w, package)
+    ctx = mp.get_context('spawn'); conn, child = ctx.Pipe()
+    proc = ctx.Process(target=_decode, args=(child, package, (1, 4, h, w)), daemon=True); proc.start()
+    child.close()                                   # its end is the child's alone now: if the child dies, the pipe says so at once
+    def answer(within):
+        try:
+            if conn.poll(within): return conn.recv_bytes()
+            why = f"no answer from the decoder's process in {within} s"
+        except (EOFError, OSError): why = "the decoder's process has died"
+        proc.kill(); conn.close()                   # a late answer would be read as the next frame's
+        raise OSError(why)
+    answer(LOAD_S)
+    def engine(z):
+        try: conn.send_bytes(z.float().cpu().numpy().tobytes())
+        except OSError: pass                        # a closed or broken pipe: answer() says which and cleans up
+        return torch.from_numpy(np.frombuffer(answer(DECODE_S), np.float32).reshape(1, 3, h*8, w*8).copy())
+    return engine
 
 class Vae:
     """The VAE's way in (a picture already at the working size) and out (a picture). With fast, the way out runs in half

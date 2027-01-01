@@ -532,7 +532,7 @@ def wake(faces=False):
     pipe.load_lora_weights('latent-consistency/lcm-lora-sdv1-5', weight_name='pytorch_lora_weights.safetensors'); pipe.fuse_lora(); pipe.unload_lora_weights()
     OREF = face_adapter(pipe, faces)
     engine = None
-    if dev == 'mps':                                # the way out through Core ML, converted from the VAE while it is still on the CPU
+    if dev == 'mps':                                # the way out through Core ML in a process of its own, converted from the VAE while it is still on the CPU
         try: engine = decoder_engine(pipe.vae, H//8, W//8)
         except Exception as e: say(f'decode: no Core ML decoder ({type(e).__name__}: {str(e)[:80]}); the GPU decodes')
     if dev != 'cpu': pipe.unet.to(torch.float16); pipe.text_encoder.to(torch.float16)   # half the time for a dream; the VAE's way in stays fp32
