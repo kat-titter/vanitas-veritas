@@ -11,8 +11,8 @@ SYNC = 'https://github.com/kat-titter/vanitas-veritas/blob/88de36e7c86227b6a7b82
 DREAM = [  # picked by eye; commits 02d88eb, 19c02d7 (26 Oct 2026), 97c164f, 568964d; the time lapse of 14 Dec 2026 (B, C)
     ('dream strength', 'share of the picture redrawn', (.2, .7), (.2, .3, .4, .5, .6, .7), [((.26, .37), '', 0), ((.34, .44), '', 1), ((.42, .58), '', 0), ((.48, .56), '', 0), ((.55, .65), '', 0), ((.58, .66), '', 0)],   # .42-.58 until 26 Oct (02d88eb removes it); .48-.56 proposed 12 Dec; .55-.65 measured on a branch 9 Dec (152561e), not adopted; .58-.66 the 14 Dec time lapse
      'The subject just surfaces, barely clear. Lower was a fluid blur; from .60 up it is crisp, loses the sparks and reads as stock Stable Diffusion.', SPRING + '49', 'spring.py:49'),
-    ('frames a dream', 'one poured every 2.5 to 3.5 s', (8, 56), None, [(16, '', 1), (48, '', 0)],
-     'A new subject about every 45 s, so a 20 s visitor has an even chance of seeing one become the next. At 48 a dream took two minutes.', SPRING + '53', 'spring.py:53'),
+    ('frames a dream', 'one poured every 2.5 to 3.5 s', (8, 56), None, [(8, '', 0), (16, '', 1), (48, '', 0)],   # 8: measured on a branch on 9 Dec with a 20 s hold (152561e), not adopted; 48: 25 Oct to 9 Dec (97c164f, 568964d)
+     'A new subject about every 45 s, so a 20 s visitor has an even chance of seeing one become the next. At 48 a dream took two minutes; 8, with a 20 s hold, was measured and not adopted.', SPRING + '53', 'spring.py:53'),
     ('second prompt', 'its weight in the words', (0, .5), (0, .1, .2, .3, .4, .5), [((.08, .25), '', 1), ((.15, .45), '', 0)],
      'A trace of a second prompt, so the first still names the picture.', SPRING + '50', 'spring.py:50'),
     ('waypoint strength', 'the three stops between dreams', (.3, .7), (.3, .4, .5, .6, .7), [((.40, .46), '', 1), ((.55, .62), '', 0)],

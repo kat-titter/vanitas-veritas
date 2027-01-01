@@ -18,22 +18,25 @@ import io, json, os, sys, time
 from serve import RUNS, ROOT                            # PIL is imported where a picture is opened, so test_figure.py runs with no installed package
 N = 8; NAMES = ['skull', 'flower', 'soap bubble', 'face', 'fluid']; FLUID = 4
 ASSETS = os.path.join(ROOT, 'documents', 'assets'); SITE = 'https://kat-titter.github.io/vanitas-veritas/documents/assets/'
-def keep(rows, black):                                   # the seconds the figure reads, and the second of the first black capture if there is one
+def keep(rows, black):                                   # the seconds the figure reads; the second of the first black capture if there is one; whether every capture from there on is black
     live = [dict(r, s=int(r['t'])) for r in rows if r['t'] >= 15]   # 's': the second on the page's clock; 'n' only names the capture's file
     secs = [r['s'] for r in live]
     if not live or secs != list(range(secs[0], secs[0] + len(secs))): sys.exit('the run is not one capture a second from second 15 on: the figure counts seconds; nothing written')
     cut = next((r['s'] for r in live if black(r)), None)
+    rest = cut is not None and all(black(r) for r in live if r['s'] > cut)
     if cut is not None: live = [r for r in live if r['s'] < cut]
     for r in live: r['q'] = r['p'][r['raw_top']] if r['raw_top'] != FLUID else None; r['ok'] = r['top'] == r['raw_top'] != FLUID
-    return live, cut
+    return live, cut, rest
 def load(run):
     from PIL import Image, ImageStat
     d = json.load(open(os.path.join(RUNS, run, 'scores.json')))
-    live, cut = keep(d['rows'], lambda r: ImageStat.Stat(Image.open(os.path.join(RUNS, run, f"c{r['n']:04d}.jpg")).convert('L').resize((60, 40))).mean[0] < 3)
+    m = json.load(open(os.path.join(RUNS, run, 'meta.json')))
+    live, cut, rest = keep(d['rows'], lambda r: ImageStat.Stat(Image.open(os.path.join(RUNS, run, f"c{r['n']:04d}.jpg")).convert('L').resize((60, 40))).mean[0] < 3)
     own = [q for q in d.get('url', '').lstrip('?').split('&') if q and not q.startswith(('spring=', 'solo', 'reservoir=', 'h_'))]   # what the run set on the page beyond the recorder's own switches
     page = 'the page as published' if not own else f'the page with <code>?{"&amp;".join(own)}</code>'
     ranked, chosen = picks(live)                         # exits, with a sentence, when too few seconds are left to rank
-    return {'same': 100*sum(r['ok'] for r in live)/len(live), 'raw_reads': 100*sum(r['raw_top'] != FLUID for r in live)/len(live), 'page': page, 'cut': cut}, live, ranked, chosen
+    return {'same': 100*sum(r['ok'] for r in live)/len(live), 'raw_reads': 100*sum(r['raw_top'] != FLUID for r in live)/len(live), 'page': page, 'cut': cut, 'rest': rest, 'view': f"{m['w']} &times; {m['h']}"}, live, ranked, chosen
+def held(f, b): return os.path.exists(f) and open(f, 'rb').read() != b   # a still by this name that is another picture. The bytes are a fresh encode, so a changed encoder also lands here: the safe side
 def still(run, r): return f"basin_clip_{run}_c{r['n']:04d}.webp"
 def put(f, a, b, new):                                   # the text between two markers, replaced whole. Both markers are found before the file is touched, and the new page is swapped in from a finished copy
     s = open(f).read()
@@ -47,7 +50,7 @@ def html(run, S, live, ranked, chosen, sizes):
     tile = []; day = time.strftime('%-d %b %Y', time.localtime(os.path.getmtime(os.path.join(RUNS, run, 'meta.json'))))
     kinds = sorted({NAMES[r['raw_top']] for r in live})   # what CLIP read the frames poured in these seconds as
     only = f"Every second read here pours a {kinds[0]}, so other subjects are untested. " if len(kinds) == 1 and kinds[0] != 'fluid' else ''   # never beside the fluid sentence below: that one needs a frame read as fluid
-    unread = len(live) - len(ranked); part = f', seconds {live[0]["s"]} to {live[-1]["s"]}' + (f'; its captures are black from second {S["cut"]}' if S['cut'] is not None else '')
+    unread = len(live) - len(ranked); part = f', seconds {live[0]["s"]} to {live[-1]["s"]}' + ('' if S['cut'] is None else f'; its captures are black from second {S["cut"]}' if S['rest'] else f'; the capture at second {S["cut"]} is black and the run is read up to it')
     for k, r in enumerate(chosen, 1):
         w, h = sizes[k - 1]; pct = round(100*r['q']); subj = NAMES[r['raw_top']]; top = NAMES[r['top']]
         tile.append(f'        <div class="tile"><img src="{SITE}{still(run, r)}" width="{w}" height="{h}" loading="lazy" alt="the basin at second {r["s"]} of the run: CLIP names {top}, and gives the {subj} poured {pct}%">'
@@ -68,7 +71,7 @@ def html(run, S, live, ranked, chosen, sizes):
       </div>
       <figcaption><b>Figure 4. The basin at eight seconds of one recording, from least to most legible.</b> Under each: the probability CLIP gives the subject being poured, and the label it names first. The seconds were ranked by that number and the middle one of each eighth is shown; each tick on the key is one second. Run <code>{run}</code>, {day}: {len(live)} s of {S["page"]}{part}. Source: <a class="src" href="https://github.com/kat-titter/vanitas-veritas/tree/main/code/basin_check">code/basin_check</a>.</figcaption>
     </figure>
-    <p class="note">Limits: one stored feed, at 1200 &times; 813. {only}{f"In {unread} of the {len(live)} s CLIP reads the poured frame itself as fluid: those count as not legible and are not ranked. " if unread else ""}Neighbouring seconds are alike, so the share rests on far fewer independent looks than seconds. CLIP missed plain faces in an earlier test. The settings behind this water: <a href="#params">Figure 2</a>.</p>'''
+    <p class="note">Limits: one stored feed, at {S["view"]}. {only}{f"In {unread} of the {len(live)} s CLIP reads the poured frame itself as fluid: those count as not legible and are not ranked. " if unread else ""}Neighbouring seconds are alike, so the share rests on far fewer independent looks than seconds. CLIP missed plain faces in an earlier test. The settings behind this water: <a href="#params">Figure 2</a>.</p>'''
 if __name__ == '__main__':
     names = [a for a in sys.argv[1:] if not a.startswith('-')]; opts = {a for a in sys.argv[1:] if a.startswith('-')}
     if len(names) != 1 or opts - {'--write'}: sys.exit('python3 figure.py <run> [--write]')
@@ -79,7 +82,7 @@ if __name__ == '__main__':
     for k, r in enumerate(chosen, 1):
         im = Image.open(os.path.join(RUNS, run, f"c{r['n']:04d}.jpg")).convert('RGB'); im = im.resize((480, round(480*im.height/im.width)), Image.LANCZOS)
         b = io.BytesIO(); im.save(b, 'WEBP', quality=72, method=6); f = os.path.join(ASSETS, still(run, r)); made.append((f, b.getvalue(), im.size))
-        if opts and os.path.exists(f) and open(f, 'rb').read() != b.getvalue(): sys.exit(f'{f} holds another picture: a run of this name was recorded before and the paper may be showing it. Record under a new name; nothing written')
+        if opts and held(f, b.getvalue()): sys.exit(f'{f} holds another picture: a run of this name was recorded before and the paper may be showing it. Record under a new name; nothing written')
         print(f"{k}: second {r['s']:3}  frame {r['seq']:3}  poured {NAMES[r['raw_top']]:11}  CLIP names {NAMES[r['top']]:11}  {100*r['q']:5.1f}%  legible {r['ok']}", file=sys.stderr)
     print(f"{run}: {len(live)} s (seconds {live[0]['s']} to {live[-1]['s']}{', black from ' + str(S['cut']) if S['cut'] is not None else ''}), {len(ranked)} ranked, legible {S['same']:.1f}%, frames poured read {S['raw_reads']:.1f}%", file=sys.stderr)
     if opts:
