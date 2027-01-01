@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Checks of figure.py that need no run, no model and no picture:   python3 code/basin_check/test_figure.py
+# Checks of figure.py that need no run, no model, no picture and no installed package:   python3 code/basin_check/test_figure.py
 #   the seconds   read from second 15, up to the first black capture; refused unless one capture a second
 #   the picks     the middle second of each eighth of the ranking, least to most legible; refused under eight
 #   the stills    named by run and capture

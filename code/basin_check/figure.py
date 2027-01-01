@@ -15,8 +15,7 @@ runs recorded at one capture a second.
 Web copies: documents/assets/basin_clip_<run>_c<capture>.webp, 480 px wide. A name says which capture of which run it holds,
 so no later pick changes a picture the published paper is showing; a name that already holds another picture is refused."""
 import io, json, os, sys, time
-from PIL import Image, ImageStat
-from serve import RUNS, ROOT
+from serve import RUNS, ROOT                            # PIL is imported where a picture is opened, so test_figure.py runs with no installed package
 N = 8; NAMES = ['skull', 'flower', 'soap bubble', 'face', 'fluid']; FLUID = 4
 ASSETS = os.path.join(ROOT, 'documents', 'assets'); SITE = 'https://kat-titter.github.io/vanitas-veritas/documents/assets/'
 def keep(rows, black):                                   # the seconds the figure reads, and the second of the first black capture if there is one
@@ -28,6 +27,7 @@ def keep(rows, black):                                   # the seconds the figur
     for r in live: r['q'] = r['p'][r['raw_top']] if r['raw_top'] != FLUID else None; r['ok'] = r['top'] == r['raw_top'] != FLUID
     return live, cut
 def load(run):
+    from PIL import Image, ImageStat
     d = json.load(open(os.path.join(RUNS, run, 'scores.json')))
     live, cut = keep(d['rows'], lambda r: ImageStat.Stat(Image.open(os.path.join(RUNS, run, f"c{r['n']:04d}.jpg")).convert('L').resize((60, 40))).mean[0] < 3)
     own = [q for q in d.get('url', '').lstrip('?').split('&') if q and not q.startswith(('spring=', 'solo', 'reservoir=', 'h_'))]   # what the run set on the page beyond the recorder's own switches
@@ -74,6 +74,7 @@ if __name__ == '__main__':
     if len(names) != 1 or opts - {'--write'}: sys.exit('python3 figure.py <run> [--write]')
     run = names[0]; paper = os.path.join(ROOT, 'verse', 'blackpaper.html'); marks = ('<!-- fig:clip -->\n', '\n    <!-- /fig:clip -->')
     if opts: put(paper, *marks, None)                    # the markers are checked before any still is written
+    from PIL import Image
     S, live, ranked, chosen = load(run); made = []
     for k, r in enumerate(chosen, 1):
         im = Image.open(os.path.join(RUNS, run, f"c{r['n']:04d}.jpg")).convert('RGB'); im = im.resize((480, round(480*im.height/im.width)), Image.LANCZOS)
