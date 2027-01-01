@@ -69,7 +69,39 @@ Each choice was measured on an Apple M5 with 16 GB.
 
 The spring sleepwalks. Each dream starts from the last one, pulled 35–60% toward one of the eight Midjourney pictures, and is then re-dreamed 34–44% from new words. The way to the next dream bends 20–40% toward a third picture, both picks at random, through three dreamed waypoints, and every frame between is read off one smooth curve: 16 frames a dream. The words come in a scrambled order, each dream's lying between two prompts. A dream, then a random walk to the next. A new subject arrives about every 42 s when the Mac is free, and later when it is busy.
 
-![Fig. 12: a timeline of dreams, waypoints and the walk, with the Midjourney pictures each step leans on](documents/assets/timing/fig12_timeline.webp)
+### One dream, followed through the loop
+
+The walk the spring poured on 28 December 2026 at 21:36:52: frames `f276746` to `f276761`, 39 s. Its words were `vanitas [skull, a face, eyes closed, a wristwatch], just before waking in cold light`, with a little of `[peony, soap bubble, hands under running water], drifting apart at first light`. Every dream below is a frame the spring wrote that night, in the order of the diagram above.
+
+**1. One of my 8 pictures, the last dream, a new dream.**
+
+![Three pictures side by side: a Midjourney picture of a skull made of white dots over a sleeping face; the last dream, a daisy with two gold bubbles; the new dream, a white skull in profile](documents/assets/ex_pull.webp)
+
+Left, my picture. The spring does not log which of the eight it picks; this is the one the new dream most resembles in light and dark, so it is inferred. Middle, the last dream: a daisy and two bubbles. Right, the new dream: the daisy pulled toward my picture, then re-dreamed from the words.
+
+**2. Three waypoints, dreamed; 16 frames a dream.**
+
+![The walk's 16 frames in a four by four grid: the daisy loses its petals, a skull forms in profile, its teeth and eye sockets sharpen](documents/assets/ex_walk16.webp)
+
+Read left to right, top to bottom. Each row ends on a dreamed place: waypoints 1, 2 and 3, then the new dream. The three frames before each are read off the curve.
+
+**3. A graded frame, 640 x 480.**
+
+![My Midjourney picture twice: as the spring holds it, and after the palette lock, cooler and with deeper blacks](documents/assets/ex_grade.webp)
+
+The spring keeps no frame from before its palette lock, so the lock is shown on my picture instead: as the spring holds it, then graded. Cool monochrome, gold only where the source was warm, deeper blacks.
+
+**4. The frame at 2560 x 1920.**
+
+![The skull's teeth close up, twice: enlarged plainly, soft; and as Real-ESRGAN drew them, sharp](documents/assets/ex_upscale.webp)
+
+The skull's teeth, one sixteenth of the frame. Left, enlarged plainly; right, Real-ESRGAN's own pixels. The 640 x 480 frame is not kept either, so the left half is the large frame reduced and enlarged again.
+
+**5. veritas: the frame re-forms in water.**
+
+![The new dream four times: as poured, then in the basin with water, with glass, and with bubbles; the drain is a dark hole on the skull's cheek](documents/assets/ex_basin.webp)
+
+The new dream as poured, then the page itself 2 s later: with water, with glass, with bubbles. The dark hole is the drain. The skull still reads.
 
 **Nothing said no to people.** Asked only for `vanitas`, Midjourney put a woman, eyes closed, into five pictures of five; asked for flower, skull and bubble, into none. No prompt asked for a person, and none carried `--no people`. That absence is kept on purpose: the face Midjourney supplied became part of the word list (`a face, eyes closed`), so faces and skulls surface in the basin.
 
