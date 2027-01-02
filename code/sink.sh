@@ -29,8 +29,10 @@ plist() {  # label, then the program and its arguments
 }
 
 spring_agent() {  # the spring's agent, kept awake with caffeinate's flags in $1: public, its log kept under a cap by the spring itself
-  # (--log). Started at most once in two minutes: a spring that dies while its model loads is not loaded again at once.
-  THROTTLE=120 plist $SPRING /usr/bin/caffeinate "$1" "$PY" code/spring.py --public --log "$LOG/$SPRING.log"
+  # (--log), with any more of the spring's own flags after $1. Started at most once in two minutes: a spring that dies while its
+  # model loads is not loaded again at once.
+  local awake=$1; shift
+  THROTTLE=120 plist $SPRING /usr/bin/caffeinate "$awake" "$PY" code/spring.py --public --log "$LOG/$SPRING.log" "$@"
 }
 
 load() {  # start each agent now and at every login; one that is running is stopped first, and given half a minute to be gone
@@ -50,7 +52,7 @@ case "${1:-}" in
     KEY=$(tr -d '[:space:]' < spring_feed/key)   # the same key the spring reads: only this screen may send the camera's frame
     URL="http://127.0.0.1:8770/sync.html?spring=feed/&sink&camera&key=$KEY"
     sudo pmset -a sleep 0 disksleep 0 autorestart 1   # never sleep; power back on by itself when the power returns
-    spring_agent -dims
+    spring_agent -dims --faces                    # the screen's page sends the camera's frame: its spring loads the face adapter
     plist $SCREEN /bin/bash -c "until curl -sf http://127.0.0.1:8770/feed/now.json >/dev/null || curl -sf http://127.0.0.1:8770/ >/dev/null; do sleep 2; done; exec \"$CHROME\" --kiosk --noerrdialogs --disable-session-crashed-bubble --disable-infobars --no-first-run --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream --user-data-dir=\"$HOME/.vanitas-chrome\" \"$URL\""
     load $SPRING $SCREEN
     echo "Installed. The screen opens when the spring answers (about a minute). Logs: $LOG"

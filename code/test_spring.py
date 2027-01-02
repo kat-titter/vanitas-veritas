@@ -6,6 +6,7 @@
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
 #                frame, and does not hold the pour while a new upscaler loads
 #   the way out  a frame is decoded in half precision, and in full precision again when that does not come out finite
+#   the adapter  the face adapter is loaded only with --faces, which the sink with a camera passes and setup downloads for
 #   the words    every prompt once before any repeats
 import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, sys, tempfile, threading, time, types, unittest
 
@@ -424,6 +425,32 @@ class TheWayOut(unittest.TestCase):
         self.assertEqual((float(a.min()), float(a.max())), (191.25, 191.25))           # never a black frame into the water
         self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)', 'the whole VAE (float32)'])
         self.assertEqual(len(said), 1); self.assertIn('full precision', said[0])
+
+class TheFaceAdapter(unittest.TestCase):
+    """The adapter that lets a face steer a dream is loaded only when the spring is started with --faces."""
+    def pipe(self, loads, broken=False):
+        def load(*a, **k):
+            loads.append(k.get('weight_name'))
+            if broken: raise OSError('no such file')
+        return types.SimpleNamespace(load_ip_adapter=load)
+    def test_not_loaded_unless_asked(self):
+        loads = []
+        self.assertIs(spring.face_adapter(self.pipe(loads), False), False); self.assertEqual(loads, [])
+    def test_loaded_with_faces(self):
+        loads = []
+        self.assertIs(spring.face_adapter(self.pipe(loads), True), True); self.assertEqual(loads, ['ip-adapter-plus-face_sd15.safetensors'])
+    def test_the_sink_with_a_camera_starts_its_spring_with_faces_and_setup_fetches_the_adapter(self):
+        sink, setup = (open(os.path.join(HERE, f)).read() for f in ('sink.sh', 'setup_sink.sh'))
+        install, alone = sink[sink.index('  install)'):sink.index('  spring)')], sink[sink.index('  spring)'):sink.index('  status)')]
+        self.assertIn('&camera&', install)                                              # the screen's page sends the camera's frame
+        self.assertRegex(install, r'(?m)^\s*spring_agent -dims --faces\b')
+        self.assertRegex(alone, r'(?m)^\s*spring_agent -i;')                              # the public water alone: no adapter held
+        online = [l for l in setup.splitlines() if 'HF_HUB_OFFLINE=0' in l and 'code/spring.py' in l]
+        self.assertEqual(len(online), 1); self.assertIn(' --faces ', online[0])         # the one run that may download
+    def test_one_that_does_not_load_says_so_and_the_face_is_blended(self):
+        loads, out = [], io.StringIO()
+        with contextlib.redirect_stdout(out): got = spring.face_adapter(self.pipe(loads, broken=True), True)
+        self.assertIs(got, False); self.assertIn('omni reference off (no such file)', out.getvalue())
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):
