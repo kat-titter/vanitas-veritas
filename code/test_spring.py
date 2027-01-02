@@ -5,7 +5,10 @@
 #   the settings the page's copy of the walk length (verse/sync.html, WALK_FRAMES) against 4*SEG here
 #   the feed     what a basin may fetch; frames left by an unclean stop; a failed upscale says why in one line, still writes its
 #                frame, and does not hold the pour while a new upscaler loads
-#   the way out  a frame is decoded in half precision, and in full precision again when that does not come out finite
+#   the way out  a frame is decoded by the Core ML engine when there is one, else in half precision, and in full precision
+#                again when that does not come out finite; the engine is a process of its own: its answer comes back, one that
+#                dies or goes silent is killed and said once, one that never says hello is not waited for past its deadline;
+#                the face adapter is loaded only with --faces
 #   the words    every prompt once before any repeats
 import contextlib, hashlib, importlib.util, io, multiprocessing, os, queue, re, sys, tempfile, threading, time, types, unittest
 
@@ -18,6 +21,7 @@ EVENTS = []
 torch = types.ModuleType('torch')
 torch.no_grad = lambda: (lambda f: f)
 torch.mps = types.SimpleNamespace(empty_cache=lambda: EVENTS.append(('gpu memory handed back',)), driver_allocated_memory=lambda: 3*2**30)
+torch.from_numpy = lambda a: T(a)                   # the decoder's answer, back from its process: the stand-in tensor below
 sys.modules['torch'] = torch
 # latent.py also imports numpy and Pillow at its top, for the VAE; the walk uses neither. Where they are not installed a stand-in
 # lets the walk be checked on the standard library alone, and the two checks that write a real JPEG are skipped.
@@ -404,6 +408,35 @@ def stand_in_vae(asked, broken=False):
     return types.SimpleNamespace(config=types.SimpleNamespace(scaling_factor=0.5), decode=decode,
                                  post_quant_conv=Part('way in', asked), decoder=Part('decoder', asked, broken))
 
+class Decoding:
+    """Stands in for multiprocessing while a decoder is started: no process, and this is the spring's end of its pipe. `answers`
+    are what the decoder's process says, in turn: bytes are its hello or a decoded frame, None is silence (nothing before the
+    deadline), EOFError a process that has died, BrokenPipeError one that died before the latent could be sent. What was sent,
+    every wait's deadline and every kill are kept to look at."""
+    def __init__(self, *answers): self.answers, self.sent, self.waited, self.killed = list(answers), [], [], 0
+    def __enter__(self): self.real, multiprocessing.get_context = multiprocessing.get_context, lambda how: self; return self
+    def __exit__(self, *a): multiprocessing.get_context = self.real
+    def Pipe(self): return self, types.SimpleNamespace(close=lambda: None)
+    def Process(self, **kw): self.asked_for = kw; return types.SimpleNamespace(start=lambda: None, kill=self.kill)
+    def kill(self): self.killed += 1
+    def close(self): pass
+    def send_bytes(self, b):
+        if self.answers[0] is BrokenPipeError: raise BrokenPipeError()
+        self.sent.append(b)
+    def poll(self, secs): self.waited.append(secs); return self.answers[0] is not None
+    def recv_bytes(self):
+        a = self.answers.pop(0)
+        if a in (EOFError, BrokenPipeError): raise EOFError()
+        return a
+
+class Latents:
+    """The spring's end of the pipe, as the decoder's process sees it: these latents to decode, then the spring has stopped."""
+    def __init__(self, *zs): self.zs, self.sent = list(zs), []
+    def send_bytes(self, b): self.sent.append(b)
+    def recv_bytes(self):
+        if not self.zs: raise EOFError
+        return self.zs.pop(0)
+
 @unittest.skipUnless(HAVE_NUMPY, 'needs numpy: a decoded frame is an array')
 class TheWayOut(unittest.TestCase):
     Z = 0.25                                            # a latent of 0.25 everywhere: 0.5 out of the decoder, level 191.25
@@ -424,6 +457,104 @@ class TheWayOut(unittest.TestCase):
         self.assertEqual((float(a.min()), float(a.max())), (191.25, 191.25))           # never a black frame into the water
         self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)', 'the whole VAE (float32)'])
         self.assertEqual(len(said), 1); self.assertIn('full precision', said[0])
+    def test_an_engine_is_asked_first(self):
+        a, asked, said = self.decoded(fast=True, engine=lambda z: T(np.full_like(z.a, 0.5)))
+        self.assertEqual((float(a.min()), float(a.max())), (191.25, 191.25))
+        self.assertEqual((asked, said), ([], []))                                       # the GPU's own decoder was not run
+    def test_an_engine_that_fails_is_not_asked_again(self):
+        calls, asked, said = [], [], []
+        def engine(z): calls.append(1); raise OSError('the engine went away')
+        V = latent.Vae(stand_in_vae(asked), 'cpu', say=said.append, fast=True, engine=engine)
+        for _ in range(2): a = V.dec_array(T(np.full((1, 3, 2, 4), self.Z, 'float32')))
+        self.assertEqual((float(a.min()), float(a.max()), len(calls)), (191.25, 191.25, 1))
+        self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)']*2)
+        self.assertEqual(len(said), 1); self.assertIn('OSError: the engine went away', said[0])
+    def test_an_engine_answer_that_is_not_finite_is_decoded_again_on_the_gpu(self):
+        calls, asked, said = [], [], []
+        def engine(z): calls.append(1); return T(np.full_like(z.a, np.nan if len(calls) == 1 else 0.5))
+        V = latent.Vae(stand_in_vae(asked), 'cpu', say=said.append, fast=True, engine=engine)
+        first, second = (V.dec_array(T(np.full((1, 3, 2, 4), self.Z, 'float32'))) for _ in range(2))
+        self.assertEqual((float(first.min()), float(second.max()), len(calls)), (191.25, 191.25, 2))   # never a black frame; the engine is kept
+        self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)'])
+        self.assertEqual(len(said), 1); self.assertIn('not come out finite', said[0])
+
+    H, W = 1, 2                                         # the decoder's process is asked for latents of 1 x 2: frames of 8 x 16
+    def frame(self, v): return np.full((1, 3, self.H*8, self.W*8), v, 'float32').tobytes()
+    def engine_through(self, pipe, **how):
+        """latent.Vae over a stand-in VAE, its engine the decoder's process at the far end of `pipe` (the package is there, so
+        nothing is converted)."""
+        asked, said = [], []
+        with tempfile.TemporaryDirectory() as package:
+            V = latent.Vae(stand_in_vae(asked), 'cpu', say=said.append, fast=True, engine=latent.decoder_engine(None, self.H, self.W, package), **how)
+            self.assertEqual((pipe.asked_for['target'], pipe.asked_for['args'][1:]), (latent._decode, (package, (1, 4, self.H, self.W))))
+        return V, asked, said
+    def test_the_decoders_process_answers_over_its_pipe(self):
+        z = np.arange(4*self.H*self.W, dtype='float32').reshape(1, 4, self.H, self.W)
+        with Decoding(b'hello', self.frame(0.5), self.frame(-1.0)) as pipe:
+            V, asked, said = self.engine_through(pipe)
+            a, b = V.dec_array(T(z)), V.dec_array(T(z + 1))
+        self.assertEqual((a.shape, float(a.min()), float(a.max()), float(b.max())), ((self.H*8, self.W*8, 3), 191.25, 191.25, 0.0))
+        self.assertEqual(pipe.sent, [z.tobytes(), (z + 1).tobytes()])                   # each latent went over whole, as float32
+        self.assertEqual(pipe.waited, [latent.LOAD_S, latent.DECODE_S, latent.DECODE_S])
+        self.assertEqual((asked, said, pipe.killed), ([], [], 0))                       # the GPU's own decoder was not run
+    def test_a_decoders_process_that_dies_mid_decode_is_said_once_and_the_gpu_decodes(self):
+        for gone, why, sent in ((EOFError, 'process has died', 1), (BrokenPipeError, 'process has died', 0),
+                                (None, f'no answer from the decoder\'s process in {latent.DECODE_S} s', 1)):
+            with Decoding(b'hello', gone) as pipe:                                        # it loads, then dies (or hangs) on its first frame
+                V, asked, said = self.engine_through(pipe)
+                frames = [V.dec_array(T(np.full((1, 4, self.H, self.W), self.Z, 'float32'))) for _ in range(3)]
+            self.assertEqual([(float(f.min()), float(f.max())) for f in frames], [(191.25, 191.25)]*3)   # every frame still decoded
+            self.assertEqual(asked, ['way in in half (float16)', 'decoder in half (float16)']*3)
+            self.assertEqual(len(said), 1); self.assertIn(why, said[0]); self.assertIn('from here the GPU decodes', said[0])
+            self.assertEqual((pipe.killed, len(pipe.sent), pipe.waited), (1, sent, [latent.LOAD_S, latent.DECODE_S]))   # killed; never asked or waited for again
+    def test_a_decoders_process_that_never_says_hello_is_not_waited_for_past_its_deadline(self):
+        for gone, why in ((None, f'no answer from the decoder\'s process in {latent.LOAD_S} s'), (EOFError, 'process has died')):
+            with Decoding(gone) as pipe, tempfile.TemporaryDirectory() as package, self.assertRaisesRegex(OSError, why):
+                latent.decoder_engine(None, self.H, self.W, package)      # wake() says it, and the GPU decodes
+            self.assertEqual((pipe.waited, pipe.killed, pipe.sent), ([latent.LOAD_S], 1, []))   # one wait with a deadline; no process left behind
+    def test_the_decoders_process_loads_the_package_says_hello_and_decodes_until_the_spring_stops(self):
+        loaded = []
+        class Model:
+            def predict(self, d):
+                if not d['z'].flags.writeable: raise RuntimeError('value type not convertible')   # as Core ML says of an array over bytes
+                return {'x': np.full((1, 3, d['z'].shape[2]*8, d['z'].shape[3]*8), d['z'].mean(), 'float16')}
+        ct = types.SimpleNamespace(ComputeUnit=types.SimpleNamespace(CPU_AND_GPU='the GPU'),
+                                   models=types.SimpleNamespace(MLModel=lambda package, compute_units: loaded.append((package, compute_units)) or Model()))
+        real = sys.modules.get('coremltools'); sys.modules['coremltools'] = ct   # no Core ML and no package: only the process's own loop
+        try:
+            shape = (1, 4, self.H, self.W); conn = Latents(*(np.full(shape, v, 'float32').tobytes() for v in (0.5, -0.25)))
+            latent._decode(conn, 'a package', shape)                      # returns when the spring's end of the pipe has closed
+        finally:
+            if real is None: del sys.modules['coremltools']
+            else: sys.modules['coremltools'] = real
+        self.assertEqual(loaded, [('a package', 'the GPU')])
+        self.assertEqual(conn.sent, [b'hello', self.frame(0.5), self.frame(-0.25)])     # the hello only after a first decode; float32 back
+
+class TheFaceAdapter(unittest.TestCase):
+    """The adapter that lets a face steer a dream is loaded only when the spring is started with --faces."""
+    def pipe(self, loads, broken=False):
+        def load(*a, **k):
+            loads.append(k.get('weight_name'))
+            if broken: raise OSError('no such file')
+        return types.SimpleNamespace(load_ip_adapter=load)
+    def test_not_loaded_unless_asked(self):
+        loads = []
+        self.assertIs(spring.face_adapter(self.pipe(loads), False), False); self.assertEqual(loads, [])
+    def test_loaded_with_faces(self):
+        loads = []
+        self.assertIs(spring.face_adapter(self.pipe(loads), True), True); self.assertEqual(loads, ['ip-adapter-plus-face_sd15.safetensors'])
+    def test_the_sink_with_a_camera_starts_its_spring_with_faces_and_setup_fetches_the_adapter(self):
+        sink, setup = (open(os.path.join(HERE, f)).read() for f in ('sink.sh', 'setup_sink.sh'))
+        install, alone = sink[sink.index('  install)'):sink.index('  spring)')], sink[sink.index('  spring)'):sink.index('  status)')]
+        self.assertIn('&camera&', install)                                              # the screen's page sends the camera's frame
+        self.assertRegex(install, r'(?m)^\s*spring_agent -dims --faces\b')
+        self.assertRegex(alone, r'(?m)^\s*spring_agent -i;')                              # the public water alone: no adapter held
+        online = [l for l in setup.splitlines() if 'HF_HUB_OFFLINE=0' in l and 'code/spring.py' in l]
+        self.assertEqual(len(online), 1); self.assertIn(' --faces ', online[0])         # the one run that may download
+    def test_one_that_does_not_load_says_so_and_the_face_is_blended(self):
+        loads, out = [], io.StringIO()
+        with contextlib.redirect_stdout(out): got = spring.face_adapter(self.pipe(loads, broken=True), True)
+        self.assertIs(got, False); self.assertIn('omni reference off (no such file)', out.getvalue())
 
 class Words(unittest.TestCase):
     def test_no_prompt_twice(self):
